@@ -29,6 +29,7 @@ import {
 
 import { listAllExams, getExamFileUrl, type Exam } from '@/services/exams'
 import { PdfViewerModal } from '@/components/PdfViewerModal'
+import pb from '@/lib/pocketbase/client'
 import {
   applyMask,
   CPF_MASK,
@@ -103,7 +104,9 @@ export default function ExamsList() {
   }
 
   const handleOpenPdf = (exam: Exam) => {
-    const fileUrl = getExamFileUrl(exam)
+    // Painel: envia o token da sessão autenticada (o hook exam-file valida via Bearer)
+    const authToken = pb.authStore.token
+    const fileUrl = getExamFileUrl(exam, authToken)
     setSelectedExam({
       id: exam.id,
       exam_name: exam.exam_name,

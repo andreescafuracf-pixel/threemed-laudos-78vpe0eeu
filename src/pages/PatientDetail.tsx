@@ -36,6 +36,7 @@ import { listExamsByPatient, deleteExam, getExamFileUrl, type Exam } from '@/ser
 import { AddExamModal } from '@/components/AddExamModal'
 import { PdfViewerModal } from '@/components/PdfViewerModal'
 import { useAuth } from '@/hooks/use-auth'
+import pb from '@/lib/pocketbase/client'
 import { formatCPF, formatDateBR, formatDateTimeBR, formatBytes } from '@/lib/masks'
 
 export default function PatientDetail() {
@@ -101,7 +102,8 @@ export default function PatientDetail() {
   }
 
   const handleOpenPdf = (exam: Exam) => {
-    const fileUrl = getExamFileUrl(exam)
+    // Painel: envia o token da sessão autenticada (o hook exam-file valida via Bearer)
+    const fileUrl = getExamFileUrl(exam, pb.authStore.token)
     setSelectedExam({
       id: exam.id,
       exam_name: exam.exam_name,

@@ -133,14 +133,16 @@ export async function deleteExam(
 }
 
 /**
- * Returns a secure file URL for staff or patient
+ * Returns the PROTECTED server URL for a PDF (never the public file URL).
+ * The file is served by the authenticated pb_hook route (exam_file.pb.js):
+ *   GET /backend/v1/exam-file/{examId}?token=<patient session token>
+ * Panel users authenticate via their PocketBase session cookie; patient-portal
+ * callers must pass their session token as `?token=` or `x-patient-token`.
  */
-export function getExamFileUrl(exam: Exam): string {
-  if (!exam.pdf_file) {
-    // Generate an inline data URL or minimal fallback PDF for demo records without binary files
-    return ''
-  }
-  return pb.files.getURL(exam, exam.pdf_file)
+export function getExamFileUrl(exam: Exam, token?: string): string {
+  if (!exam.pdf_file) return ''
+  const base = `${import.meta.env.VITE_POCKETBASE_URL}/backend/v1/exam-file/${exam.id}`
+  return token ? `${base}?token=${encodeURIComponent(token)}` : base
 }
 
 /**

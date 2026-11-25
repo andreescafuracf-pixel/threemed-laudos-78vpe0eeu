@@ -1,4 +1,4 @@
-// Serve o PDF de um laudo (exames.pdf_file) de forma autenticada.
+// Serve o PDF de um laudo (exames.pdf_file) de forma autenticada (NUNCA via URL pública de arquivo).
 // Rotas:
 //   GET /backend/v1/exam-file/{examId}?token=<session_token do portal do paciente>
 //       (ou com o header x-patient-token, ou autenticado como usuário admin/colaborador)
@@ -28,13 +28,21 @@ routerAdd('GET', '/backend/v1/exam-file/{examId}', (e) => {
     } catch (_) {}
   }
 
-  // 2. Usuário autenticado do painel (admin/colaborador)
+  // 2. Usuário autenticado do painel (admin/colaborador) via Bearer token
   if (!authorized) {
     let auth = null
     try {
-      auth = e.requestInfo().auth
+      auth = e.auth
     } catch (_) {}
-    if (!auth && e.auth) auth = e.auth
+    if (!auth) {
+      const authHeader = e.request.header.get('Authorization') || ''
+      const m = authHeader.match(/^Bearer\s+(.+)$/i)
+      if (m) {
+        try {
+          auth = $app.findAuthRecordByToken(m[1], 'auth')
+        } catch (_) {}
+      }
+    }
     if (auth && auth.id != '') {
       authorized = true
     }

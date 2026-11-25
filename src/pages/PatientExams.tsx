@@ -87,11 +87,17 @@ export default function PatientExams() {
 
   const handleViewExam = async (exam: PatientExamItem) => {
     if (!session) return
+    // Portal: URL protegida com o token da sessão do paciente (hook exam-file.pb.js)
+    const fileUrl = getExamFileUrl(
+      { id: exam.id, pdf_file: exam.has_pdf ? 'x.pdf' : '' } as never,
+      session.token,
+    )
     setSelectedExam({
       id: exam.id,
       exam_name: exam.exam_name,
       exam_date: formatDateBR(exam.exam_date),
       file_name: exam.file_name,
+      pdf_url: exam.has_pdf ? fileUrl : undefined,
       patient_name: session.patient.name,
     })
     setIsViewerOpen(true)
