@@ -42,6 +42,11 @@ export function PdfViewerModal({
   const [status, setStatus] = useState<ViewStatus>('loading')
   const [errorMsg, setErrorMsg] = useState('')
   const containerRef = useRef<HTMLDivElement>(null)
+  // Container EXCLUSIVO para os canvas criados fora do React (pdf.js).
+  // O React nunca renderiza filhos dentro dele, por isso limpá-lo com
+  // innerHTML não colide com o commit de deleção/mutação do React DOM
+  // (erro "Failed to execute 'removeChild' on 'Node'").
+  const pagesRef = useRef<HTMLDivElement>(null)
   const canvasUrlsRef = useRef<string[]>([])
   const renderSeqRef = useRef(0)
 
@@ -56,14 +61,17 @@ export function PdfViewerModal({
     a.rel = 'noopener'
     document.body.appendChild(a)
     a.click()
-    document.body.removeChild(a)
+    // a.remove() não pode falhar com removeChild: o nó é removido do próprio pai.
+    a.remove()
     window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
   }
 
   const revokeCanvases = useCallback(() => {
     for (const u of canvasUrlsRef.current) URL.revokeObjectURL(u)
     canvasUrlsRef.current = []
-    if (containerRef.current) containerRef.current.innerHTML = ''
+    // Limpa SOMENTE o contêiner exclusivo dos canvas — nunca um nó gerenciado
+    // pelo React (o containerRef tem filhos renderizados pelo React).
+    if (pagesRef.current) pagesRef.current.textContent = ''
   }, [])
 
   // Resolve a origem dos bytes do PDF: rota protegida -> fallback demo (laudos sem binário)
@@ -95,15 +103,15 @@ export function PdfViewerModal({
   const renderPdf = useCallback(
     async (bytes: Uint8Array) => {
       const seq = ++renderSeqRef.current
-      const container = containerRef.current
-      if (!container) return
+      const pages = pagesRef.current
+      if (!pages) return
 
       setStatus('loading')
       revokeCanvases()
 
       try {
         const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise
-        const containerWidth = container.clientWidth || 800
+        const containerWidth = pages.clientWidth || 800
 
         for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
           if (seq !== renderSeqRef.current) return // modal fechado/trocou de exame
@@ -141,7 +149,7 @@ export function PdfViewerModal({
           canvasUrlsRef.current.push(dataUrl)
           if (seq !== renderSeqRef.current) return
 
-          container.appendChild(canvas)
+          pages.appendChild(canvas)
         }
 
         if (seq !== renderSeqRef.current) return
@@ -292,10 +300,9 @@ export function PdfViewerModal({
         </DialogHeader>
 
         {/* PDF Viewer Area */}
-        <div
-          ref={containerRef}
-          className="flex-1 bg-slate-950 relative overflow-y-auto flex flex-col items-center gap-4 p-4"
-        >
+        <div className="flex-1 bg-slate-950 relative overflow-y-auto flex flex-col items-center gap-4 p-4">
+          {/* Contêiner exclusivo dos canvas do pdf.js — o React não gerencia nada aqui */}
+          <div ref={pagesRef} className="contents" aria-hidden="false" />
           {status === 'loading' && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-400">
               <Loader2 className="w-8 h-8 animate-spin text-sky-400" />
