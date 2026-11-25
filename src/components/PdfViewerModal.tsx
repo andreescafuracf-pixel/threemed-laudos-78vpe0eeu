@@ -51,6 +51,10 @@ export function PdfViewerModal({
   const pagesRef = useRef<HTMLDivElement>(null)
   const canvasUrlsRef = useRef<string[]>([])
   const renderSeqRef = useRef(0)
+  // Bytes do PDF já baixados (usados para o leitor nativo via blob: local, sem CORS)
+  const bytesRef = useRef<Uint8Array | null>(null)
+  const blobRef = useRef<string | null>(null)
+  const [blobUrl, setBlobUrl] = useState('')
 
   // URL protegida do arquivo (hook exam-file.pb.js): token do portal ou do painel na query.
   const fileUrl = exam?.pdf_url || ''
@@ -75,6 +79,28 @@ export function PdfViewerModal({
     // pelo React (o containerRef tem filhos renderizados pelo React).
     if (pagesRef.current) pagesRef.current.textContent = ''
   }, [])
+
+  const revokeBlob = useCallback(() => {
+    if (blobRef.current) URL.revokeObjectURL(blobRef.current)
+    blobRef.current = null
+    setBlobUrl('')
+  }, [])
+
+  // Leitor nativo: iframe com blob: local (mesma origem, sem X-Frame-Options/CORS).
+  // Sem bytes em memória, cai para a URL protegida (segundo nível).
+  const enterFallback = useCallback(
+    (bytes: Uint8Array | null) => {
+      revokeCanvases()
+      revokeBlob()
+      if (bytes) {
+        const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
+        blobRef.current = url
+        setBlobUrl(url)
+      }
+      setStatus('fallback')
+    },
+    [revokeCanvases, revokeBlob],
+  )
 
   // Resolve a origem dos bytes do PDF: rota protegida -> fallback demo (laudos sem binário)
   // Autenticação: o token (portal ou painel) já vai na query (?token=...). NÃO enviar o
@@ -159,20 +185,11 @@ export function PdfViewerModal({
       } catch (err) {
         console.error('Erro ao renderizar PDF:', err)
         if (seq !== renderSeqRef.current) return
-        // Cascata: com URL protegida disponível, cai para o leitor nativo (iframe)
-        if (fileUrl) {
-          revokeCanvases()
-          setStatus('fallback')
-          return
-        }
-        setErrorMsg(
-          'Não foi possível exibir este PDF na tela (pode estar protegido ou corrompido). ' +
-            'Use "Baixar Original" para abrir o arquivo completo.',
-        )
-        setStatus('error')
+        // Cascata: pdf.js falhou -> leitor nativo com os bytes já baixados (blob: local)
+        enterFallback(bytes)
       }
     },
-    [revokeCanvases, exam?.exam_name, fileUrl],
+    [revokeCanvases, exam?.exam_name, enterFallback],
   )
 
   useEffect(() => {
@@ -183,6 +200,7 @@ export function PdfViewerModal({
       try {
         const bytes = await fetchPdfBytes()
         if (cancelled) return
+        bytesRef.current = bytes
         await renderPdf(bytes)
       } catch (err) {
         if (cancelled) return
@@ -190,9 +208,9 @@ export function PdfViewerModal({
         setErrorMsg(
           err instanceof Error ? err.message : 'Não foi possível carregar o arquivo do laudo.',
         )
-        // Qualquer falha (inclusive download) cai para o leitor nativo, se há URL protegida
+        // Sem bytes: falha no download. Com URL protegida, cai para o iframe com ela.
         if (fileUrl) {
-          setStatus('fallback')
+          enterFallback(null)
           return
         }
         setStatus('error')
@@ -203,16 +221,28 @@ export function PdfViewerModal({
     return () => {
       cancelled = true
       renderSeqRef.current++
+      bytesRef.current = null
       revokeCanvases()
+      revokeBlob()
       setStatus('loading')
     }
-  }, [open, exam?.id, fileUrl, token, fetchPdfBytes, renderPdf, revokeCanvases])
+  }, [
+    open,
+    exam?.id,
+    fileUrl,
+    token,
+    fetchPdfBytes,
+    renderPdf,
+    revokeCanvases,
+    revokeBlob,
+    enterFallback,
+  ])
 
   const handlePrint = () => {
     const canvases = canvasUrlsRef.current
     // Modo fallback (leitor nativo): imprime pelo próprio visualizador do navegador
     if (status === 'fallback' || canvases.length === 0) {
-      window.open(fileUrl || window.location.href, '_blank')
+      window.open(blobUrl || fileUrl || window.location.href, '_blank')
       return
     }
     const printWindow = window.open('', '_blank', 'width=900,height=700')
@@ -323,9 +353,9 @@ export function PdfViewerModal({
               <span className="text-sm">Carregando laudo com segurança…</span>
             </div>
           )}
-          {status === 'fallback' && fileUrl && (
+          {status === 'fallback' && (blobUrl || fileUrl) && (
             <iframe
-              src={fileUrl}
+              src={blobUrl || fileUrl}
               title={`Laudo: ${exam.exam_name}`}
               className="w-full h-[calc(90dvh-150px)] min-h-[320px] bg-white rounded border-0"
             />
