@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import {
   FileText,
   Download,
-  Eye,
   LogOut,
   ShieldCheck,
   Calendar,
@@ -11,7 +10,6 @@ import {
   User,
   AlertCircle,
   Clock,
-  Printer,
   ChevronRight,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -27,7 +25,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { PdfViewerModal } from '@/components/PdfViewerModal'
 
 import {
   getStoredPatientSession,
@@ -38,6 +35,7 @@ import {
   type PatientPortalSession,
 } from '@/services/patientAuth'
 import { getExamFileUrl } from '@/services/exams'
+import { downloadExamPdf } from '@/lib/downloadExam'
 import { formatDateBR, formatDateTimeBR, formatBytes } from '@/lib/masks'
 
 export default function PatientExams() {
@@ -45,17 +43,6 @@ export default function PatientExams() {
   const [session, setSession] = useState<PatientPortalSession | null>(null)
   const [exams, setExams] = useState<PatientExamItem[]>([])
   const [loading, setLoading] = useState(true)
-
-  // PDF Viewer Modal
-  const [selectedExam, setSelectedExam] = useState<{
-    id: string
-    exam_name: string
-    exam_date: string
-    file_name?: string
-    pdf_url?: string
-    patient_name?: string
-  } | null>(null)
-  const [isViewerOpen, setIsViewerOpen] = useState(false)
 
   useEffect(() => {
     const currentSession = getStoredPatientSession()
@@ -87,37 +74,24 @@ export default function PatientExams() {
     navigate('/portal')
   }
 
-  const handleViewExam = async (exam: PatientExamItem) => {
+  const handleDownloadExam = async (exam: PatientExamItem) => {
     if (!session) return
     // Portal: URL protegida com o token da sessão do paciente (hook exam-file.pb.js)
     const fileUrl = getExamFileUrl(
       { id: exam.id, pdf_file: exam.has_pdf ? 'x.pdf' : '' } as never,
       session.token,
     )
-    setSelectedExam({
-      id: exam.id,
-      exam_name: exam.exam_name,
-      exam_date: formatDateBR(exam.exam_date),
-      file_name: exam.file_name,
-      pdf_url: exam.has_pdf ? fileUrl : undefined,
-      patient_name: session.patient.name,
-    })
-    setIsViewerOpen(true)
-
-    // Audit log
-    await logPatientExamAccess({
-      examId: exam.id,
-      action: 'view_exam',
-      token: session.token,
-    })
-  }
-
-  const handleDownloadExam = async (exam: PatientExamItem) => {
-    if (!session) return
     await logPatientExamAccess({
       examId: exam.id,
       action: 'download_exam',
       token: session.token,
+    })
+    await downloadExamPdf({
+      fileUrl,
+      fileName: exam.file_name,
+      examName: exam.exam_name,
+      examDate: formatDateBR(exam.exam_date),
+      patientName: session.patient.name,
     })
     toast.success(`Download de ${exam.exam_name} iniciado.`)
   }
@@ -191,8 +165,7 @@ export default function PatientExams() {
                 <Lock className="w-3.5 h-3.5 text-teal-300" /> Somente Leitura
               </p>
               <p className="text-[11px] text-sky-100/90 leading-relaxed">
-                Você pode visualizar, baixar e imprimir seus laudos originais. A alteração ou
-                exclusão é protegida.
+                Você pode baixar seus laudos originais. A alteração ou exclusão é protegida.
               </p>
             </div>
           </div>
@@ -209,8 +182,7 @@ export default function PatientExams() {
                 </Badge>
               </CardTitle>
               <CardDescription className="text-xs text-slate-500">
-                Organizados do mais recente para o mais antigo. Clique para visualizar ou baixar o
-                PDF original.
+                Organizados do mais recente para o mais antigo. Clique para baixar o PDF original.
               </CardDescription>
             </div>
           </CardHeader>
@@ -289,21 +261,8 @@ export default function PatientExams() {
                           <div className="inline-flex items-center gap-2">
                             <Button
                               type="button"
-                              variant="outline"
                               size="sm"
-                              onClick={() => handleViewExam(item)}
-                              className="text-xs border-sky-300 text-sky-700 hover:bg-sky-50 gap-1.5 h-8"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>Visualizar</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => {
-                                handleViewExam(item)
-                                handleDownloadExam(item)
-                              }}
+                              onClick={() => handleDownloadExam(item)}
                               className="text-xs bg-sky-600 hover:bg-sky-700 text-white gap-1.5 h-8"
                             >
                               <Download className="w-3.5 h-3.5" />
@@ -320,23 +279,6 @@ export default function PatientExams() {
           </CardContent>
         </Card>
       </main>
-
-      {/* Modal de visualização do PDF */}
-      <PdfViewerModal
-        open={isViewerOpen}
-        onOpenChange={setIsViewerOpen}
-        exam={selectedExam}
-        token={session?.token}
-        onDownload={() => {
-          if (selectedExam && session) {
-            logPatientExamAccess({
-              examId: selectedExam.id,
-              action: 'download_exam',
-              token: session.token,
-            })
-          }
-        }}
-      />
 
       {/* Footer */}
       <footer className="w-full border-t border-sky-100 py-6 text-center text-xs text-slate-500 bg-white">

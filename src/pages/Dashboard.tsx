@@ -9,7 +9,6 @@ import {
   ArrowUpRight,
   ShieldCheck,
   Calendar,
-  Eye,
   FilePlus,
   Activity,
   CheckCircle2,

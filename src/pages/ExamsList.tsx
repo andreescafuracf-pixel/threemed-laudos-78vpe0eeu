@@ -4,7 +4,6 @@ import {
   FileText,
   Search,
   Filter,
-  Eye,
   Download,
   Calendar,
   User,
@@ -28,7 +27,7 @@ import {
 } from '@/components/ui/table'
 
 import { listAllExams, getExamFileUrl, type Exam } from '@/services/exams'
-import { PdfViewerModal } from '@/components/PdfViewerModal'
+import { downloadExamPdf } from '@/lib/downloadExam'
 import pb from '@/lib/pocketbase/client'
 import {
   applyMask,
@@ -53,17 +52,6 @@ export default function ExamsList() {
   const [exams, setExams] = useState<Exam[]>([])
   const [totalItems, setTotalItems] = useState(0)
   const [loading, setLoading] = useState(true)
-
-  // PDF Viewer Modal
-  const [selectedExam, setSelectedExam] = useState<{
-    id: string
-    exam_name: string
-    exam_date: string
-    file_name?: string
-    pdf_url?: string
-    patient_name?: string
-  } | null>(null)
-  const [isViewerOpen, setIsViewerOpen] = useState(false)
 
   const fetchExams = async () => {
     setLoading(true)
@@ -103,19 +91,16 @@ export default function ExamsList() {
     })
   }
 
-  const handleOpenPdf = (exam: Exam) => {
-    // Painel: envia o token da sessão autenticada (o hook exam-file valida via Bearer)
-    const authToken = pb.authStore.token
-    const fileUrl = getExamFileUrl(exam, authToken)
-    setSelectedExam({
-      id: exam.id,
-      exam_name: exam.exam_name,
-      exam_date: formatDateBR(exam.exam_date),
-      file_name: exam.file_name,
-      pdf_url: fileUrl || undefined,
-      patient_name: exam.expand?.patient?.name,
+  const handleDownloadExam = (exam: Exam) => {
+    // Painel: envia o token da sessão autenticada (o hook exam-file valida o token)
+    const fileUrl = getExamFileUrl(exam, pb.authStore.token)
+    downloadExamPdf({
+      fileUrl,
+      fileName: exam.file_name,
+      examName: exam.exam_name,
+      examDate: formatDateBR(exam.exam_date),
+      patientName: exam.expand?.patient?.name,
     })
-    setIsViewerOpen(true)
   }
 
   return (
@@ -325,16 +310,8 @@ export default function ExamsList() {
                       <TableCell className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
                           <Button
-                            variant="outline"
                             size="sm"
-                            onClick={() => handleOpenPdf(ex)}
-                            className="text-xs border-sky-300 text-sky-700 hover:bg-sky-50 h-7 px-2"
-                          >
-                            <Eye className="w-3.5 h-3.5 mr-1" /> Visualizar
-                          </Button>
-                          <Button
-                            size="sm"
-                            onClick={() => handleOpenPdf(ex)}
+                            onClick={() => handleDownloadExam(ex)}
                             className="text-xs bg-sky-600 hover:bg-sky-700 text-white h-7 px-2"
                           >
                             <Download className="w-3.5 h-3.5 mr-1" /> Baixar
@@ -359,9 +336,6 @@ export default function ExamsList() {
           )}
         </CardContent>
       </Card>
-
-      {/* PDF Viewer */}
-      <PdfViewerModal open={isViewerOpen} onOpenChange={setIsViewerOpen} exam={selectedExam} />
     </div>
   )
 }

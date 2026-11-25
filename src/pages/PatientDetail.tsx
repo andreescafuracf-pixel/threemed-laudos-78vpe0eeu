@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   FilePlus,
-  Eye,
   Download,
   Trash2,
   Calendar,
@@ -13,7 +12,6 @@ import {
   ArrowLeft,
   FileText,
   Clock,
-  Printer,
   AlertCircle,
   ExternalLink,
 } from 'lucide-react'
@@ -33,8 +31,8 @@ import {
 
 import { getPatientById, type Patient } from '@/services/patients'
 import { listExamsByPatient, deleteExam, getExamFileUrl, type Exam } from '@/services/exams'
+import { downloadExamPdf } from '@/lib/downloadExam'
 import { AddExamModal } from '@/components/AddExamModal'
-import { PdfViewerModal } from '@/components/PdfViewerModal'
 import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
 import { formatCPF, formatDateBR, formatDateTimeBR, formatBytes } from '@/lib/masks'
@@ -50,17 +48,6 @@ export default function PatientDetail() {
 
   // Modal Inserir Exame
   const [isAddExamOpen, setIsAddExamOpen] = useState(false)
-
-  // Modal Visualizar PDF
-  const [selectedExam, setSelectedExam] = useState<{
-    id: string
-    exam_name: string
-    exam_date: string
-    file_name?: string
-    pdf_url?: string
-    patient_name?: string
-  } | null>(null)
-  const [isViewerOpen, setIsViewerOpen] = useState(false)
 
   const loadData = async () => {
     if (!id) return
@@ -101,18 +88,16 @@ export default function PatientDetail() {
     }
   }
 
-  const handleOpenPdf = (exam: Exam) => {
-    // Painel: envia o token da sessão autenticada (o hook exam-file valida via Bearer)
+  const handleDownloadExam = (exam: Exam) => {
+    // Painel: envia o token da sessão autenticada (o hook exam-file valida o token)
     const fileUrl = getExamFileUrl(exam, pb.authStore.token)
-    setSelectedExam({
-      id: exam.id,
-      exam_name: exam.exam_name,
-      exam_date: formatDateBR(exam.exam_date),
-      file_name: exam.file_name,
-      pdf_url: fileUrl || undefined,
-      patient_name: patient?.name,
+    downloadExamPdf({
+      fileUrl,
+      fileName: exam.file_name,
+      examName: exam.exam_name,
+      examDate: formatDateBR(exam.exam_date),
+      patientName: patient?.name,
     })
-    setIsViewerOpen(true)
   }
 
   if (loading) {
@@ -311,17 +296,8 @@ export default function PatientDetail() {
                       <TableCell className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
                           <Button
-                            variant="outline"
                             size="sm"
-                            onClick={() => handleOpenPdf(ex)}
-                            className="text-xs border-sky-300 text-sky-700 hover:bg-sky-50 gap-1.5 h-8"
-                          >
-                            <Eye className="w-3.5 h-3.5" /> Visualizar
-                          </Button>
-
-                          <Button
-                            size="sm"
-                            onClick={() => handleOpenPdf(ex)}
+                            onClick={() => handleDownloadExam(ex)}
                             className="text-xs bg-sky-600 hover:bg-sky-700 text-white gap-1.5 h-8"
                           >
                             <Download className="w-3.5 h-3.5" /> Baixar
@@ -357,9 +333,6 @@ export default function PatientDetail() {
         patientName={patient.name}
         onSuccess={loadData}
       />
-
-      {/* Modal Visualizador PDF */}
-      <PdfViewerModal open={isViewerOpen} onOpenChange={setIsViewerOpen} exam={selectedExam} />
     </div>
   )
 }
