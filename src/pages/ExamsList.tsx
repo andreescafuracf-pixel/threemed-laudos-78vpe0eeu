@@ -28,6 +28,7 @@ import {
 
 import { listAllExams, getExamFileUrl, type Exam } from '@/services/exams'
 import { downloadExamPdf } from '@/lib/downloadExam'
+import { BackupAllExamsButton } from '@/components/BackupAllExamsButton'
 import pb from '@/lib/pocketbase/client'
 import {
   applyMask,
@@ -115,6 +116,8 @@ export default function ExamsList() {
             inclusão.
           </p>
         </div>
+        {/* Backup completo: visível apenas para Administrador */}
+        <BackupAllExamsButton />
       </div>
 
       {/* Filter Card */}

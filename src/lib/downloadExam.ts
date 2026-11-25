@@ -9,7 +9,7 @@ interface DownloadExamParams {
   patientName?: string
 }
 
-function saveBlobUrl(blobUrl: string, downloadName: string) {
+export function saveBlobUrl(blobUrl: string, downloadName: string) {
   const a = document.createElement('a')
   a.href = blobUrl
   a.download = downloadName

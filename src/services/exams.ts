@@ -80,6 +80,17 @@ export async function listAllExams(params?: {
   }
 }
 
+/**
+ * Lista TODOS os exames do sistema, percorrendo as páginas da API (usado pelo
+ * backup do Administrador, que precisa de tudo, não só da página atual).
+ */
+export async function listBackupExams(): Promise<Exam[]> {
+  return await pb.collection('exams').getFullList<Exam>({
+    sort: '-created',
+    expand: 'patient,created_by',
+  })
+}
+
 export async function createExam(params: {
   patientId: string
   patientName: string
