@@ -164,6 +164,18 @@ export default function AuditReports() {
             Login Paciente (OTP)
           </Badge>
         )
+      case 'lgpd_consent':
+        return (
+          <Badge className="bg-teal-100 text-teal-900 border-teal-300 hover:bg-teal-100 font-semibold">
+            Termo LGPD Aceito
+          </Badge>
+        )
+      case 'lgpd_refusal':
+        return (
+          <Badge className="bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-100 font-semibold">
+            Termo LGPD Recusado
+          </Badge>
+        )
       case 'create_user':
       case 'update_user':
         return (
@@ -247,6 +259,8 @@ export default function AuditReports() {
                   <SelectItem value="create_patient">Cadastro de Paciente</SelectItem>
                   <SelectItem value="login_patient">Acesso do Paciente (OTP)</SelectItem>
                   <SelectItem value="login_admin">Login de Colaborador</SelectItem>
+                  <SelectItem value="lgpd_consent">Aceite do Termo LGPD</SelectItem>
+                  <SelectItem value="lgpd_refusal">Recusa do Termo LGPD</SelectItem>
                   <SelectItem value="create_user">Criação de Usuário</SelectItem>
                 </SelectContent>
               </Select>

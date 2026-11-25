@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -35,6 +35,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 
 import { applyMask, CPF_MASK, isValidCPF, cleanCPF } from '@/lib/masks'
+import { DPO_EMAIL } from '@/lib/lgpdTerm'
 import { requestPatientCode, verifyPatientCode } from '@/services/patientAuth'
 
 const requestSchema = z.object({
@@ -391,6 +392,12 @@ export default function PatientLogin() {
       <footer className="w-full border-t border-sky-100 py-6 text-center text-xs text-slate-500 bg-white">
         <p className="max-w-md mx-auto px-4">
           THREEMED LAUDOS – Seus exames disponíveis com segurança, praticidade e cuidado.
+        </p>
+        <p className="text-[11px] text-slate-400 mt-1">
+          <Link to="/politica-de-privacidade" className="text-sky-700 underline font-medium">
+            Política de Privacidade
+          </Link>{' '}
+          • Encarregado de Dados (DPO): {DPO_EMAIL}
         </p>
         <p className="text-[11px] text-slate-400 mt-1">
           ThreeMed Saúde • Sistema exclusivo de armazenamento e disponibilização de laudos em PDF

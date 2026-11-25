@@ -14,6 +14,8 @@ export interface AuditLogItem {
     | 'login_patient'
     | 'create_user'
     | 'update_user'
+    | 'lgpd_consent'
+    | 'lgpd_refusal'
   entity_type: string
   entity_id: string
   description: string

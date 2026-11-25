@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -337,6 +337,11 @@ export default function AdminLogin() {
         <p className="text-[11px] text-slate-600 mt-0.5">
           Painel restrito a colaboradores autorizados da ThreeMed Saúde • Todas as ações são
           auditadas
+        </p>
+        <p className="text-[11px] text-slate-600 mt-0.5">
+          <Link to="/politica-de-privacidade" className="text-sky-400 underline hover:text-sky-300">
+            Política de Privacidade
+          </Link>
         </p>
       </footer>
     </div>

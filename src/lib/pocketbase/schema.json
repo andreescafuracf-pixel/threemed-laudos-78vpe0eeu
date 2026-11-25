@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-25T17:40:49.874Z",
+  "generatedAt": "2026-11-25T20:11:58.473Z",
   "collections": [
     {
       "name": "users",
@@ -226,7 +226,8 @@
             "login_admin",
             "login_patient",
             "create_user",
-            "update_user"
+            "update_user",
+            "lgpd_refusal"
           ]
         },
         {
@@ -376,6 +377,75 @@
       "indexes": [
         "CREATE INDEX idx_pac_cpf ON patient_access_codes (cpf)",
         "CREATE INDEX idx_pac_token ON patient_access_codes (session_token)"
+      ]
+    },
+    {
+      "name": "lgpd_consents",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "patient",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "patients"
+        },
+        {
+          "name": "term_version",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "accepted",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "accepted_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["portal", "painel"]
+        },
+        {
+          "name": "patient_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_lgpd_consents_patient ON lgpd_consents (patient)",
+        "CREATE UNIQUE INDEX idx_lgpd_consents_patient_version ON lgpd_consents (patient, term_version)"
       ]
     }
   ]

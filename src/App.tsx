@@ -8,6 +8,7 @@ import { AuthProvider } from '@/hooks/use-auth'
 import NotFound from './pages/NotFound'
 import PatientLogin from './pages/PatientLogin'
 import PatientExams from './pages/PatientExams'
+import PrivacyPolicy from './pages/PrivacyPolicy'
 import AdminLogin from './pages/AdminLogin'
 import Dashboard from './pages/Dashboard'
 import Patients from './pages/Patients'
@@ -33,6 +34,9 @@ const App = () => (
           {/* Portal do Paciente (área pública e segura) */}
           <Route path="/portal" element={<PatientLogin />} />
           <Route path="/portal/meus-exames" element={<PatientExams />} />
+
+          {/* LGPD item 1/3: Política de Privacidade pública (com seção do DPO) */}
+          <Route path="/politica-de-privacidade" element={<PrivacyPolicy />} />
 
           {/* Login Administrativo (colaboradores e administradores) */}
           <Route path="/login" element={<AdminLogin />} />

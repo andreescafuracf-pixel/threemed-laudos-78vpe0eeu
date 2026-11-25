@@ -11,10 +11,15 @@ import {
   AlertCircle,
   Clock,
   ChevronRight,
+  Loader2,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { BrandLogo } from '@/components/BrandLogo'
+import { LgpdConsentGate, LgpdRefusalScreen } from '@/components/LgpdConsentGate'
+import { getPatientLgpdConsent } from '@/services/lgpdConsent'
+import { DPO_EMAIL } from '@/lib/lgpdTerm'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -44,6 +49,11 @@ export default function PatientExams() {
   const [session, setSession] = useState<PatientPortalSession | null>(null)
   const [exams, setExams] = useState<PatientExamItem[]>([])
   const [loading, setLoading] = useState(true)
+  // LGPD item 2: estado do consentimento — 'checking' enquanto consulta,
+  // 'pending' quando o termo deve ser exibido, 'refused' e 'accepted'.
+  const [lgpdState, setLgpdState] = useState<'checking' | 'pending' | 'accepted' | 'refused'>(
+    'checking',
+  )
 
   useEffect(() => {
     const currentSession = getStoredPatientSession()
@@ -66,7 +76,19 @@ export default function PatientExams() {
       }
     }
 
+    const loadConsent = async () => {
+      try {
+        const consent = await getPatientLgpdConsent(currentSession.token)
+        setLgpdState(consent.accepted ? 'accepted' : 'pending')
+      } catch {
+        // Sem resposta do serviço de consentimento, o termo é exibido —
+        // nunca liberar os exames sem o aceite registrado.
+        setLgpdState('pending')
+      }
+    }
+
     loadData()
+    loadConsent()
   }, [navigate])
 
   const handleLogout = () => {
@@ -98,6 +120,84 @@ export default function PatientExams() {
   }
 
   if (!session) return null
+
+  // LGPD item 2: termo de consentimento antes de liberar a lista de exames.
+  if (lgpdState === 'pending') {
+    return (
+      <div className="min-h-dvh bg-slate-50 flex flex-col justify-between">
+        <header className="bg-white border-b border-sky-100 shadow-sm sticky top-0 z-20">
+          <div className="max-w-6xl mx-auto px-4 h-18 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <BrandLogo className="h-12 w-16" />
+              <div>
+                <span className="text-xl font-bold tracking-tight text-slate-900 block leading-tight">
+                  THREEMED <span className="text-sky-600 font-extrabold">LAUDOS</span>
+                </span>
+                <span className="text-[11px] text-teal-700 font-medium">Portal do Paciente</span>
+              </div>
+            </div>
+          </div>
+        </header>
+        <main className="flex-1 flex items-center justify-center p-4">
+          <LgpdConsentGate
+            token={session.token}
+            onAccepted={() => setLgpdState('accepted')}
+            onRefused={() => setLgpdState('refused')}
+          />
+        </main>
+        <footer className="w-full border-t border-sky-100 py-4 text-center text-[11px] text-slate-400 bg-white">
+          <Link to="/politica-de-privacidade" className="text-sky-700 underline">
+            Política de Privacidade
+          </Link>{' '}
+          • Encarregado de Dados: {DPO_EMAIL}
+        </footer>
+      </div>
+    )
+  }
+
+  // LGPD item 2: paciente recusou o termo — sem acesso aos exames.
+  if (lgpdState === 'refused') {
+    return (
+      <div className="min-h-dvh bg-slate-50 flex flex-col justify-between">
+        <header className="bg-white border-b border-sky-100 shadow-sm sticky top-0 z-20">
+          <div className="max-w-6xl mx-auto px-4 h-18 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <BrandLogo className="h-12 w-16" />
+              <div>
+                <span className="text-xl font-bold tracking-tight text-slate-900 block leading-tight">
+                  THREEMED <span className="text-sky-600 font-extrabold">LAUDOS</span>
+                </span>
+                <span className="text-[11px] text-teal-700 font-medium">Portal do Paciente</span>
+              </div>
+            </div>
+          </div>
+        </header>
+        <LgpdRefusalScreen
+          onLogout={() => {
+            clearPatientSession()
+            navigate('/portal')
+          }}
+        />
+        <footer className="w-full border-t border-sky-100 py-4 text-center text-[11px] text-slate-400 bg-white">
+          <Link to="/politica-de-privacidade" className="text-sky-700 underline">
+            Política de Privacidade
+          </Link>{' '}
+          • Encarregado de Dados: {DPO_EMAIL}
+        </footer>
+      </div>
+    )
+  }
+
+  if (lgpdState === 'checking') {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-slate-50">
+        <div className="flex flex-col items-center gap-3 text-slate-500 text-sm">
+          <Loader2 className="w-6 h-6 animate-spin text-sky-600" />
+          Verificando autorização de dados…
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-dvh bg-slate-50 flex flex-col justify-between">
@@ -283,6 +383,12 @@ export default function PatientExams() {
       <footer className="w-full border-t border-sky-100 py-6 text-center text-xs text-slate-500 bg-white">
         <p className="max-w-md mx-auto px-4">
           THREEMED LAUDOS – Seus exames disponíveis com segurança, praticidade e cuidado.
+        </p>
+        <p className="text-[11px] text-slate-400 mt-1">
+          <Link to="/politica-de-privacidade" className="text-sky-700 underline">
+            Política de Privacidade
+          </Link>{' '}
+          • Encarregado de Dados (DPO): {DPO_EMAIL}
         </p>
         <p className="text-[11px] text-slate-400 mt-1">
           Atendimento ThreeMed Saúde • Dúvidas sobre laudos? Entre em contato com a clínica.

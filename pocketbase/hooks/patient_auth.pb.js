@@ -4,6 +4,13 @@
 // 2. POST /backend/v1/patient-auth/verify-code
 // 3. GET /backend/v1/patient-auth/my-exams
 // 4. POST /backend/v1/patient-auth/log-access
+// 5. GET  /backend/v1/patient-auth/lgpd-consent   (a clínica pediu: LGPD itens 1 a 3)
+// 6. POST /backend/v1/patient-auth/lgpd-consent
+
+// Versão do termo de consentimento LGPD exibido no portal. Ao alterá-la,
+// os pacientes veem o termo novamente e o novo aceite é registrado.
+// (Constante replicada dentro de cada callback: a JSVM do PocketBase não
+// expõe declarações de topo de arquivo aos callbacks.)
 
 routerAdd('POST', '/backend/v1/patient-auth/request-code', (e) => {
   const body = e.requestInfo().body
@@ -254,9 +261,152 @@ routerAdd('GET', '/backend/v1/patient-auth/my-exams', (e) => {
     })
   }
 
+  // Verifica se o paciente já aceitou a versão atual do termo LGPD
+  // (a JSVM não expõe funções de topo de arquivo aos callbacks: a checagem
+  // e a versão do termo ficam replicadas dentro de cada rota).
+  const LGPD_TERM_VERSION = '2025-01'
+  let alreadyAccepted = false
+  try {
+    const consents = $app.findRecordsByFilter(
+      'lgpd_consents',
+      'patient = {:pid} && term_version = {:ver} && accepted = true',
+      '',
+      1,
+      0,
+      { pid: patientId, ver: LGPD_TERM_VERSION },
+    )
+    alreadyAccepted = consents.length > 0
+  } catch (_) {}
+
   return e.json(200, {
     exams: list,
+    lgpd: {
+      term_version: LGPD_TERM_VERSION,
+      accepted: alreadyAccepted,
+    },
   })
+})
+
+// LGPD item 2: consulta o estado do consentimento do paciente logado.
+routerAdd('GET', '/backend/v1/patient-auth/lgpd-consent', (e) => {
+  const query = e.requestInfo().query
+  const token = e.request.header.get('x-patient-token') || query['token']
+  if (!token) {
+    return e.json(401, { error: 'Sessão inválida ou expirada. Efetue um novo login.' })
+  }
+
+  let codeRec
+  try {
+    codeRec = $app.findFirstRecordByFilter('patient_access_codes', 'session_token = {:token}', {
+      token: token,
+    })
+  } catch (_) {
+    return e.json(401, { error: 'Sessão inválida ou expirada. Efetue um novo login.' })
+  }
+
+  const LGPD_TERM_VERSION = '2025-01'
+  let alreadyAccepted = false
+  try {
+    const consents = $app.findRecordsByFilter(
+      'lgpd_consents',
+      'patient = {:pid} && term_version = {:ver} && accepted = true',
+      '',
+      1,
+      0,
+      { pid: codeRec.getString('patient'), ver: LGPD_TERM_VERSION },
+    )
+    alreadyAccepted = consents.length > 0
+  } catch (_) {}
+
+  return e.json(200, {
+    term_version: LGPD_TERM_VERSION,
+    accepted: alreadyAccepted,
+  })
+})
+
+// LGPD item 2: registra o aceite (ou a recusa) do termo LGPD e grava na
+// trilha de auditoria. Aceite repetido da mesma versão é idempotente.
+routerAdd('POST', '/backend/v1/patient-auth/lgpd-consent', (e) => {
+  const body = e.requestInfo().body
+  const token = e.request.header.get('x-patient-token') || body.token
+  if (!token) {
+    return e.json(401, { error: 'Sessão inválida ou expirada. Efetue um novo login.' })
+  }
+
+  let codeRec
+  try {
+    codeRec = $app.findFirstRecordByFilter('patient_access_codes', 'session_token = {:token}', {
+      token: token,
+    })
+  } catch (_) {
+    return e.json(401, { error: 'Sessão inválida ou expirada. Efetue um novo login.' })
+  }
+
+  const LGPD_TERM_VERSION = '2025-01'
+  const accepted = !!body.accepted
+  const patient = $app.findRecordById('patients', codeRec.getString('patient'))
+
+  let consent
+  try {
+    consent = $app.findFirstRecordByFilter(
+      'lgpd_consents',
+      'patient = {:pid} && term_version = {:ver}',
+      { pid: patient.id, ver: LGPD_TERM_VERSION },
+    )
+  } catch (_) {}
+
+  if (accepted) {
+    const nowIso = new Date().toISOString()
+    if (!consent || !consent.getBool('accepted')) {
+      if (!consent) {
+        consent = new Record($app.findCollectionByNameOrId('lgpd_consents'))
+        consent.set('patient', patient.id)
+        consent.set('term_version', LGPD_TERM_VERSION)
+      }
+      consent.set('accepted', true)
+      consent.set('accepted_at', nowIso)
+      consent.set('source', 'portal')
+      consent.set('patient_name', patient.getString('name'))
+      $app.save(consent)
+
+      // Trilha de auditoria (visível ao administrador em Relatórios)
+      try {
+        const a = new Record($app.findCollectionByNameOrId('audit_logs'))
+        a.set('action', 'lgpd_consent')
+        a.set('entity_type', 'lgpd_consent')
+        a.set('entity_id', consent.id)
+        a.set('description', 'Termo LGPD aceito pelo paciente (versão ' + LGPD_TERM_VERSION + ').')
+        a.set('user_name', 'Paciente: ' + patient.getString('name'))
+        a.set('user_role', 'patient')
+        a.set('patient_id', patient.id)
+        a.set('patient_name', patient.getString('name'))
+        a.set('ip_address', 'portal-web')
+        $app.save(a)
+      } catch (err) {
+        console.log('Erro ao auditar aceite LGPD:', err)
+      }
+    }
+    return e.json(200, { accepted: true, term_version: LGPD_TERM_VERSION })
+  }
+
+  // Recusa: registrada apenas na auditoria (sem gravar consentimento),
+  // e o portal orienta o contato com a clínica.
+  try {
+    const a = new Record($app.findCollectionByNameOrId('audit_logs'))
+    a.set('action', 'lgpd_refusal')
+    a.set('entity_type', 'lgpd_consent')
+    a.set('entity_id', patient.id)
+    a.set('description', 'Paciente recusou o termo LGPD (versão ' + LGPD_TERM_VERSION + ').')
+    a.set('user_name', 'Paciente: ' + patient.getString('name'))
+    a.set('user_role', 'patient')
+    a.set('patient_id', patient.id)
+    a.set('patient_name', patient.getString('name'))
+    a.set('ip_address', 'portal-web')
+    $app.save(a)
+  } catch (err) {
+    console.log('Erro ao auditar recusa LGPD:', err)
+  }
+  return e.json(200, { accepted: false, term_version: LGPD_TERM_VERSION })
 })
 
 routerAdd('POST', '/backend/v1/patient-auth/log-access', (e) => {
