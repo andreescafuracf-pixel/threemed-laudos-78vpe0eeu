@@ -4,7 +4,6 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import {
-  FileText,
   Lock,
   Mail,
   Eye,
@@ -40,6 +39,7 @@ import {
 } from '@/components/ui/dialog'
 
 import { useAuth } from '@/hooks/use-auth'
+import { BrandLogo } from '@/components/BrandLogo'
 
 const loginSchema = z.object({
   emailOrUser: z.string().min(1, 'Informe seu e-mail ou nome de usuário'),
@@ -116,9 +116,7 @@ export default function AdminLogin() {
       {/* Top Header */}
       <header className="p-4 sm:p-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-teal-400 text-slate-950 flex items-center justify-center shadow-lg font-bold">
-            <FileText className="w-6 h-6" />
-          </div>
+          <BrandLogo variant="dark" className="h-12 w-16" />
           <div>
             <span className="text-xl font-bold tracking-tight text-white block leading-tight">
               THREEMED <span className="text-sky-400 font-extrabold">LAUDOS</span>

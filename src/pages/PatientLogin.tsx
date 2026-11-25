@@ -6,7 +6,6 @@ import { z } from 'zod'
 import { REGEXP_ONLY_DIGITS } from 'input-otp'
 import {
   ShieldCheck,
-  FileText,
   Mail,
   Calendar,
   Lock,
@@ -19,6 +18,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { BrandLogo } from '@/components/BrandLogo'
 import {
   Form,
   FormControl,
@@ -154,9 +154,7 @@ export default function PatientLogin() {
       <header className="w-full border-b border-sky-100 bg-white/90 backdrop-blur sticky top-0 z-20">
         <div className="max-w-6xl mx-auto px-4 h-18 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-600 to-teal-500 text-white flex items-center justify-center shadow-md shadow-sky-500/20">
-              <FileText className="w-6 h-6" />
-            </div>
+            <BrandLogo className="h-12 w-16" />
             <div>
               <span className="text-xl font-bold tracking-tight text-slate-900 block leading-tight">
                 THREEMED <span className="text-sky-600 font-extrabold">LAUDOS</span>

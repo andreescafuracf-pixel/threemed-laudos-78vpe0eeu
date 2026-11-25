@@ -20,6 +20,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/hooks/use-auth'
+import { BrandLogo } from '@/components/BrandLogo'
 import { cn } from '@/lib/utils'
 
 interface AdminLayoutProps {
@@ -93,9 +94,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       <aside className="hidden md:flex flex-col w-64 bg-slate-900 text-slate-100 border-r border-slate-800 flex-shrink-0">
         {/* Brand Header */}
         <div className="p-5 border-b border-slate-800 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-500 to-teal-400 text-slate-950 flex items-center justify-center font-bold shadow-md shadow-sky-500/20">
-            <FileText className="w-5 h-5" />
-          </div>
+          <BrandLogo variant="dark" className="h-11 w-14" />
           <div>
             <h1 className="text-base font-bold tracking-tight text-white leading-tight">
               THREEMED <span className="text-sky-400">LAUDOS</span>
@@ -197,9 +196,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
       {/* Mobile Top Header */}
       <div className="md:hidden bg-slate-900 text-white p-3.5 border-b border-slate-800 flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-sky-500 text-slate-950 flex items-center justify-center font-bold">
-            <FileText className="w-4 h-4" />
-          </div>
+          <BrandLogo variant="dark" className="h-9 w-12" />
           <div>
             <span className="text-sm font-bold block leading-tight">
               THREEMED <span className="text-sky-400">LAUDOS</span>
