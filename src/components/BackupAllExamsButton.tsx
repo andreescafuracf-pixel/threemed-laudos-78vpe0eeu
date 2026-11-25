@@ -5,6 +5,7 @@ import { Archive, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { useAuth } from '@/hooks/use-auth'
+import pb from '@/lib/pocketbase/client'
 import { listBackupExams } from '@/services/exams'
 import { buildBackupZip } from '@/lib/backupExams'
 import { saveBlobUrl } from '@/lib/downloadExam'
@@ -33,8 +34,12 @@ export function BackupAllExamsButton() {
         return
       }
 
-      const { zip, included, failed } = await buildBackupZip(exams, undefined, (done, total) =>
-        setProgress(Math.round((done / total) * 100)),
+      // Token de sessão do painel: sem ele a rota protegida exam-file nega (401)
+      // e só os laudos de demonstração (PDF sintético local) entrariam no ZIP.
+      const { zip, included, failed } = await buildBackupZip(
+        exams,
+        pb.authStore.token,
+        (done, total) => setProgress(Math.round((done / total) * 100)),
       )
 
       if (included === 0) {
