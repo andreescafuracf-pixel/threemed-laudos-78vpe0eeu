@@ -13,9 +13,11 @@ routerAdd('GET', '/backend/v1/exam-file/{examId}', (e) => {
   }
 
   const query = e.requestInfo().query
-  let token = query['token'] || ''
+  // e.request.header.get é case-insensitive (o map requestInfo().headers vem com
+  // chaves canonicalizadas em formato Go, ex.: X-Patient-Token).
+  let token = e.request.header.get('x-patient-token') || ''
   if (!token) {
-    token = e.request.header.get('x-patient-token') || ''
+    token = query['token'] || ''
   }
 
   let authorized = false

@@ -37,6 +37,7 @@ import {
   type PatientExamItem,
   type PatientPortalSession,
 } from '@/services/patientAuth'
+import { getExamFileUrl } from '@/services/exams'
 import { formatDateBR, formatDateTimeBR, formatBytes } from '@/lib/masks'
 
 export default function PatientExams() {
@@ -51,6 +52,7 @@ export default function PatientExams() {
     exam_name: string
     exam_date: string
     file_name?: string
+    pdf_url?: string
     patient_name?: string
   } | null>(null)
   const [isViewerOpen, setIsViewerOpen] = useState(false)

@@ -212,9 +212,12 @@ routerAdd('POST', '/backend/v1/patient-auth/verify-code', (e) => {
 })
 
 routerAdd('GET', '/backend/v1/patient-auth/my-exams', (e) => {
-  const headers = e.requestInfo().headers
   const query = e.requestInfo().query
-  const token = headers['x-patient-token'] || query['token']
+  // e.request.header.get é case-insensitive; o map requestInfo().headers vem com
+  // chaves canonicalizadas em formato Go (ex.: X-Patient-Token), o que quebrava a
+  // busca pela chave minúscula e devolvia 401 mesmo com token válido.
+  const headerToken = e.request.header.get('x-patient-token')
+  const token = headerToken || query['token']
 
   if (!token) {
     return e.json(401, { error: 'Acesso não autorizado. Sessão de paciente ausente ou expirada.' })
@@ -255,8 +258,9 @@ routerAdd('GET', '/backend/v1/patient-auth/my-exams', (e) => {
 
 routerAdd('POST', '/backend/v1/patient-auth/log-access', (e) => {
   const body = e.requestInfo().body
-  const headers = e.requestInfo().headers
-  const token = headers['x-patient-token'] || body.token
+  // e.request.header.get é case-insensitive (o map requestInfo().headers vem com
+  // chaves canonicalizadas em formato Go, ex.: X-Patient-Token).
+  const token = e.request.header.get('x-patient-token') || body.token
   const examId = body.exam_id
   const actionType = body.action || 'view_exam' // "view_exam" or "download_exam"
 

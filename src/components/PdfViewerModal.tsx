@@ -114,8 +114,9 @@ export function PdfViewerModal({
           const ctx = canvas.getContext('2d')
           if (!ctx) throw new Error('Não foi possível preparar a tela de renderização.')
 
+          // pdfjs-dist 4.x: RenderParameters usa canvasContext (a prop `canvas`
+          // só existe na API do pdf.js 5.x e causava o erro TS2353).
           await page.render({
-            canvas,
             canvasContext: ctx,
             viewport,
             transform:
