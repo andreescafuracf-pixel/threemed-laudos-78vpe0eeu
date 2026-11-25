@@ -326,6 +326,7 @@ export default function PatientExams() {
         open={isViewerOpen}
         onOpenChange={setIsViewerOpen}
         exam={selectedExam}
+        token={session?.token}
         onDownload={() => {
           if (selectedExam && session) {
             logPatientExamAccess({

@@ -26,7 +26,7 @@ interface PdfViewerModalProps {
     patient_name?: string
   } | null
   onDownload?: () => void
-  /** Token de sessão do portal do paciente (obrigatório no portal; no painel o usuário já vem autenticado) */
+  /** Token de sessão do portal do paciente (vai no header x-patient-token do fetch do PDF) */
   token?: string
 }
 
@@ -45,9 +45,20 @@ export function PdfViewerModal({
   const canvasUrlsRef = useRef<string[]>([])
   const renderSeqRef = useRef(0)
 
-  // URL protegida do arquivo (hook exam-file.pb.js): token do portal na query,
-  // ou sessão do painel enviada como cookie/credencial pelo próprio fetch.
+  // URL protegida do arquivo (hook exam-file.pb.js): token do portal ou do painel na query.
   const fileUrl = exam?.pdf_url || ''
+
+  // Dispara o download de um blob já resolvido (URL de objeto revogada depois)
+  const triggerBlobDownload = (blobUrl: string, downloadName: string) => {
+    const a = document.createElement('a')
+    a.href = blobUrl
+    a.download = downloadName
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000)
+  }
 
   const revokeCanvases = useCallback(() => {
     for (const u of canvasUrlsRef.current) URL.revokeObjectURL(u)
@@ -56,12 +67,12 @@ export function PdfViewerModal({
   }, [])
 
   // Resolve a origem dos bytes do PDF: rota protegida -> fallback demo (laudos sem binário)
+  // Autenticação: o token (portal ou painel) já vai na query (?token=...). NÃO enviar o
+  // header custom x-patient-token: header extra dispara preflight OPTIONS, e sem resposta
+  // de preflight CORS o navegador aborta com "Failed to fetch" antes do GET partir.
   const fetchPdfBytes = useCallback(async (): Promise<Uint8Array> => {
     if (fileUrl) {
-      const res = await fetch(fileUrl, {
-        credentials: 'include',
-        headers: token ? { 'x-patient-token': token } : undefined,
-      })
+      const res = await fetch(fileUrl)
       if (!res.ok) {
         const body = await res.json().catch(() => null)
         throw new Error(body?.error || `Falha ao carregar o laudo (HTTP ${res.status}).`)
@@ -203,37 +214,34 @@ export function PdfViewerModal({
 
   const handleDownload = () => {
     if (onDownload) onDownload()
-    const a = document.createElement('a')
-    a.href =
-      fileUrl ||
-      URL.createObjectURL(
+
+    const downloadName = exam?.file_name || `${exam?.exam_name || 'laudo'}.pdf`
+
+    // Laudo de demonstração sem binário anexado: gera o PDF sintético localmente
+    if (!fileUrl) {
+      const url = URL.createObjectURL(
         getDemoPdfBlob(exam?.exam_name || 'Laudo', exam?.patient_name, exam?.exam_date),
       )
-    a.download = exam?.file_name || `${exam?.exam_name || 'laudo'}.pdf`
-    a.rel = 'noopener'
-    if (token) {
-      // Baixa via fetch autenticado para incluir o token do portal
-      fetch(fileUrl, { credentials: 'include', headers: { 'x-patient-token': token } })
-        .then((r) => {
-          if (!r.ok) throw new Error('download')
-          return r.blob()
-        })
-        .then((blob) => {
-          const blobUrl = URL.createObjectURL(blob)
-          a.href = blobUrl
-          document.body.appendChild(a)
-          a.click()
-          document.body.removeChild(a)
-          URL.revokeObjectURL(blobUrl)
-        })
-        .catch(() => {
-          window.open(fileUrl, '_blank')
-        })
+      triggerBlobDownload(url, downloadName)
       return
     }
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
+
+    // Baixa via fetch autenticado (?download=1 força Content-Disposition: attachment).
+    // Token já vai na query — sem header custom, para não disparar preflight OPTIONS.
+    const sep = fileUrl.includes('?') ? '&' : '?'
+    fetch(`${fileUrl}${sep}download=1`)
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.blob()
+      })
+      .then((blob) => {
+        if (blob.size === 0) throw new Error('Arquivo vazio')
+        triggerBlobDownload(URL.createObjectURL(blob), downloadName)
+      })
+      .catch(() => {
+        // Fallback: abre a URL protegida em nova aba
+        window.open(fileUrl, '_blank', 'noopener')
+      })
   }
 
   if (!exam) return null

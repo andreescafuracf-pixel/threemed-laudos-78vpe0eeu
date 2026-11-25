@@ -174,6 +174,9 @@ routerAdd('POST', '/backend/v1/patient-auth/verify-code', (e) => {
   // Generate secure session token
   const sessionToken = $security.randomString(40)
   codeRec.set('session_token', sessionToken)
+  // A partir daqui expires_at significa "sessão válida até" (janela de inatividade de
+  // 30 min, estendida a cada acesso pelo hook exam_file.pb.js) — NÃO mais a validade do OTP.
+  codeRec.set('expires_at', new Date(Date.now() + 30 * 60 * 1000).toISOString())
   $app.save(codeRec)
 
   // Get patient details
