@@ -30,7 +30,9 @@ interface PdfViewerModalProps {
   token?: string
 }
 
-type ViewStatus = 'loading' | 'rendered' | 'error'
+// 'fallback': pdf.js não conseguiu renderizar (cifrado, protegido, parser) — o leitor
+// nativo do navegador exibe o PDF pela mesma URL protegida, dentro de um iframe.
+type ViewStatus = 'loading' | 'rendered' | 'fallback' | 'error'
 
 export function PdfViewerModal({
   open,
@@ -157,6 +159,12 @@ export function PdfViewerModal({
       } catch (err) {
         console.error('Erro ao renderizar PDF:', err)
         if (seq !== renderSeqRef.current) return
+        // Cascata: com URL protegida disponível, cai para o leitor nativo (iframe)
+        if (fileUrl) {
+          revokeCanvases()
+          setStatus('fallback')
+          return
+        }
         setErrorMsg(
           'Não foi possível exibir este PDF na tela (pode estar protegido ou corrompido). ' +
             'Use "Baixar Original" para abrir o arquivo completo.',
@@ -164,7 +172,7 @@ export function PdfViewerModal({
         setStatus('error')
       }
     },
-    [revokeCanvases, exam?.exam_name],
+    [revokeCanvases, exam?.exam_name, fileUrl],
   )
 
   useEffect(() => {
@@ -182,6 +190,11 @@ export function PdfViewerModal({
         setErrorMsg(
           err instanceof Error ? err.message : 'Não foi possível carregar o arquivo do laudo.',
         )
+        // Qualquer falha (inclusive download) cai para o leitor nativo, se há URL protegida
+        if (fileUrl) {
+          setStatus('fallback')
+          return
+        }
         setStatus('error')
       }
     }
@@ -197,7 +210,8 @@ export function PdfViewerModal({
 
   const handlePrint = () => {
     const canvases = canvasUrlsRef.current
-    if (canvases.length === 0) {
+    // Modo fallback (leitor nativo): imprime pelo próprio visualizador do navegador
+    if (status === 'fallback' || canvases.length === 0) {
       window.open(fileUrl || window.location.href, '_blank')
       return
     }
@@ -308,6 +322,13 @@ export function PdfViewerModal({
               <Loader2 className="w-8 h-8 animate-spin text-sky-400" />
               <span className="text-sm">Carregando laudo com segurança…</span>
             </div>
+          )}
+          {status === 'fallback' && fileUrl && (
+            <iframe
+              src={fileUrl}
+              title={`Laudo: ${exam.exam_name}`}
+              className="w-full h-[calc(90dvh-150px)] min-h-[320px] bg-white rounded border-0"
+            />
           )}
           {status === 'error' && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center p-6">
