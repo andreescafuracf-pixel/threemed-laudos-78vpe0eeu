@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { REGEXP_ONLY_DIGITS } from 'input-otp'
 import {
   ShieldCheck,
   FileText,
@@ -44,10 +45,6 @@ const requestSchema = z.object({
   birth_date: z.string().min(1, 'Informe sua data de nascimento'),
 })
 
-const verifySchema = z.object({
-  code: z.string().min(6, 'Digite o código de 6 dígitos').max(6, 'O código possui 6 dígitos'),
-})
-
 export default function PatientLogin() {
   const navigate = useNavigate()
   const [step, setStep] = useState<'identify' | 'verify'>('identify')
@@ -66,13 +63,10 @@ export default function PatientLogin() {
     },
   })
 
-  const formVerify = useForm<z.infer<typeof verifySchema>>({
-    resolver: zodResolver(verifySchema),
-    mode: 'onTouched',
-    defaultValues: {
-      code: '',
-    },
-  })
+  // O código é controlado por estado local (e não pelo react-hook-form):
+  // o onChange do input-otp emite uma STRING, e não um evento — passar
+  // field.onChange diretamente quebrava a digitação (nada era digitado).
+  const [code, setCode] = useState('')
 
   const onIdentifySubmit = async (values: z.infer<typeof requestSchema>) => {
     setIsSubmitting(true)
@@ -101,13 +95,18 @@ export default function PatientLogin() {
     }
   }
 
-  const onVerifySubmit = async (values: z.infer<typeof verifySchema>) => {
+  const onVerifySubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
     if (!patientData) return
+    if (!/^\d{6}$/.test(code)) {
+      toast.error('Digite os 6 dígitos do código temporário.')
+      return
+    }
     setIsSubmitting(true)
     try {
       await verifyPatientCode({
         cpf: patientData.cpf,
-        code: values.code,
+        code,
       })
 
       toast.success('Identidade confirmada com sucesso!')
@@ -115,6 +114,7 @@ export default function PatientLogin() {
     } catch (err: any) {
       const msg = err?.data?.error || err?.message || 'Código incorreto ou expirado.'
       toast.error(msg)
+      setCode('')
     } finally {
       setIsSubmitting(false)
     }
@@ -128,6 +128,7 @@ export default function PatientLogin() {
         cpf: patientData.cpf,
         birth_date: patientData.birth_date,
       })
+      setCode('')
       if (res.demoCode) setDemoCode(res.demoCode)
       toast.success('Novo código enviado com sucesso!')
       setResendCooldown(60)
@@ -286,112 +287,93 @@ export default function PatientLogin() {
                   </form>
                 </Form>
               ) : (
-                <Form {...formVerify}>
-                  <form
-                    noValidate
-                    onSubmit={formVerify.handleSubmit(onVerifySubmit)}
-                    className="space-y-5"
-                  >
-                    {demoCode && (
-                      <Alert className="bg-sky-50 border-sky-200 py-2.5">
-                        <CheckCircle2 className="w-4 h-4 text-sky-600" />
-                        <AlertTitle className="text-xs font-bold text-sky-900">
-                          Código de Demonstração Gerado
-                        </AlertTitle>
-                        <AlertDescription className="text-xs text-sky-700 mt-0.5">
-                          Para testes rápidos sem caixa de entrada: digite{' '}
-                          <strong className="font-mono text-sm tracking-wider text-sky-900 bg-sky-100 px-1 py-0.5 rounded">
-                            {demoCode}
-                          </strong>
-                        </AlertDescription>
-                      </Alert>
-                    )}
+                <form noValidate onSubmit={onVerifySubmit} className="space-y-5">
+                  {demoCode && (
+                    <Alert className="bg-sky-50 border-sky-200 py-2.5">
+                      <CheckCircle2 className="w-4 h-4 text-sky-600" />
+                      <AlertTitle className="text-xs font-bold text-sky-900">
+                        Código de Demonstração Gerado
+                      </AlertTitle>
+                      <AlertDescription className="text-xs text-sky-700 mt-0.5">
+                        Para testes rápidos sem caixa de entrada: digite{' '}
+                        <strong className="font-mono text-sm tracking-wider text-sky-900 bg-sky-100 px-1 py-0.5 rounded">
+                          {demoCode}
+                        </strong>
+                      </AlertDescription>
+                    </Alert>
+                  )}
 
-                    <FormField
-                      control={formVerify.control}
-                      name="code"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-col items-center">
-                          <FormLabel className="text-xs font-semibold text-slate-700 mb-2">
-                            Código Temporário de Acesso (6 dígitos)
-                          </FormLabel>
-                          <FormControl>
-                            <InputOTP maxLength={6} value={field.value} onChange={field.onChange}>
-                              <InputOTPGroup className="gap-2">
-                                <InputOTPSlot
-                                  index={0}
-                                  className="w-11 h-12 text-lg font-bold border-slate-300"
-                                />
-                                <InputOTPSlot
-                                  index={1}
-                                  className="w-11 h-12 text-lg font-bold border-slate-300"
-                                />
-                                <InputOTPSlot
-                                  index={2}
-                                  className="w-11 h-12 text-lg font-bold border-slate-300"
-                                />
-                                <InputOTPSlot
-                                  index={3}
-                                  className="w-11 h-12 text-lg font-bold border-slate-300"
-                                />
-                                <InputOTPSlot
-                                  index={4}
-                                  className="w-11 h-12 text-lg font-bold border-slate-300"
-                                />
-                                <InputOTPSlot
-                                  index={5}
-                                  className="w-11 h-12 text-lg font-bold border-slate-300"
-                                />
-                              </InputOTPGroup>
-                            </InputOTP>
-                          </FormControl>
-                          <FormMessage className="text-xs text-center mt-1" />
-                        </FormItem>
+                  <div className="flex flex-col items-center">
+                    <label
+                      htmlFor="patient-otp-code"
+                      className="text-xs font-semibold text-slate-700 mb-2"
+                    >
+                      Código Temporário de Acesso (6 dígitos)
+                    </label>
+                    <InputOTP
+                      id="patient-otp-code"
+                      maxLength={6}
+                      pattern={REGEXP_ONLY_DIGITS}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      autoFocus
+                      value={code}
+                      onChange={setCode}
+                      pasteTransformer={(pasted) => pasted.replace(/\D/g, '')}
+                      aria-label="Código temporário de acesso de 6 dígitos"
+                      containerClassName="flex items-center justify-center"
+                    >
+                      <InputOTPGroup className="gap-2">
+                        {[0, 1, 2, 3, 4, 5].map((i) => (
+                          <InputOTPSlot
+                            key={i}
+                            index={i}
+                            className="w-11 h-12 text-lg font-bold border-slate-300"
+                          />
+                        ))}
+                      </InputOTPGroup>
+                    </InputOTP>
+                  </div>
+
+                  <div className="flex flex-col gap-2 pt-2">
+                    <Button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="w-full bg-teal-600 hover:bg-teal-700 text-white font-medium py-2.5 gap-2"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          Verificando código…
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck className="w-4 h-4" />
+                          CONFIRMAR E VISUALIZAR EXAMES
+                        </>
                       )}
-                    />
+                    </Button>
 
-                    <div className="flex flex-col gap-2 pt-2">
-                      <Button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="w-full bg-teal-600 hover:bg-teal-700 text-white font-medium py-2.5 gap-2"
+                    <div className="flex items-center justify-between text-xs pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setStep('identify')}
+                        className="text-slate-500 hover:text-slate-800 underline"
                       >
-                        {isSubmitting ? (
-                          <>
-                            <RefreshCw className="w-4 h-4 animate-spin" />
-                            Verificando código…
-                          </>
-                        ) : (
-                          <>
-                            <ShieldCheck className="w-4 h-4" />
-                            CONFIRMAR E VISUALIZAR EXAMES
-                          </>
-                        )}
-                      </Button>
+                        Alterar CPF ou data
+                      </button>
 
-                      <div className="flex items-center justify-between text-xs pt-2">
-                        <button
-                          type="button"
-                          onClick={() => setStep('identify')}
-                          className="text-slate-500 hover:text-slate-800 underline"
-                        >
-                          Alterar CPF ou data
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={resendCooldown > 0 || isSubmitting}
-                          onClick={handleResendCode}
-                          className="text-sky-600 hover:text-sky-800 font-medium disabled:opacity-50"
-                        >
-                          {resendCooldown > 0
-                            ? `Reenviar em ${resendCooldown}s`
-                            : 'Reenviar código'}
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        disabled={resendCooldown > 0 || isSubmitting}
+                        onClick={handleResendCode}
+                        className="text-sky-600 hover:text-sky-800 font-medium disabled:opacity-50"
+                      >
+                        {resendCooldown > 0 ? `Reenviar em ${resendCooldown}s` : 'Reenviar código'}
+                      </button>
                     </div>
-                  </form>
-                </Form>
+                  </div>
+                </form>
               )}
 
               {/* Informações de auxílio */}
