@@ -98,7 +98,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
 
       return { error: null }
-    } catch (error) {
+    } catch (error: any) {
+      // O ClientResponseError do SDK PocketBase usa "Something went wrong." como
+      // mensagem padrão quando o servidor não devolve texto (falha de rede, CORS
+      // ou resposta sem body). Traduzimos para mensagens claras em português:
+      const status = error?.status ?? error?.response?.status ?? 0
+      const rawMessage: string = typeof error?.message === 'string' ? error.message : ''
+      const isGeneric = !rawMessage || /something went wrong/i.test(rawMessage)
+
+      if (status === 400 || status === 401) {
+        return {
+          error: {
+            message: 'E-mail ou senha incorretos. Verifique suas credenciais e tente novamente.',
+          },
+        }
+      }
+      if (status === 0 || isGeneric) {
+        return {
+          error: {
+            message:
+              'Não foi possível conectar ao servidor para validar suas credenciais. Verifique sua conexão e tente novamente.',
+          },
+        }
+      }
       return { error }
     }
   }

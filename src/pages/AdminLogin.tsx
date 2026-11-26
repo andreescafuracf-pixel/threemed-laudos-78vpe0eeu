@@ -65,24 +65,30 @@ export default function AdminLogin() {
     },
   })
 
+  const [formError, setFormError] = useState('')
+
   const onSubmit = async (values: z.infer<typeof loginSchema>) => {
     setIsSubmitting(true)
+    setFormError('')
     try {
       const { error } = await signIn(values.emailOrUser, values.password)
       if (error) {
-        toast.error(error.message || 'Credenciais inválidas. Verifique seu e-mail e senha.')
+        const msg = error.message || 'Credenciais inválidas. Verifique seu e-mail e senha.'
+        setFormError(msg)
+        toast.error(msg)
         return
       }
       toast.success('Login administrativo realizado com sucesso!')
       const from = (location.state as any)?.from?.pathname || '/admin/dashboard'
       navigate(from, { replace: true })
     } catch {
-      toast.error('Erro de conexão ao efetuar login.')
+      const msg = 'Erro de conexão ao efetuar login. Verifique sua internet e tente novamente.'
+      setFormError(msg)
+      toast.error(msg)
     } finally {
       setIsSubmitting(false)
     }
   }
-
   const onForgotSubmit = async (values: z.infer<typeof forgotSchema>) => {
     setForgotLoading(true)
     try {
@@ -141,6 +147,15 @@ export default function AdminLogin() {
             </CardHeader>
 
             <CardContent className="pt-6">
+              {formError && (
+                <Alert
+                  variant="destructive"
+                  className="mb-4 border-rose-500/40 bg-rose-950/60 text-rose-200"
+                  role="alert"
+                >
+                  <AlertDescription className="text-sm">{formError}</AlertDescription>
+                </Alert>
+              )}
               <Form {...form}>
                 <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                   <FormField
