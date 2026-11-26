@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-26T18:46:28.866Z",
+  "generatedAt": "2026-11-26T19:05:21.519Z",
   "collections": [
     {
       "name": "users",
@@ -227,7 +227,8 @@
             "login_patient",
             "create_user",
             "update_user",
-            "lgpd_refusal"
+            "lgpd_refusal",
+            "login_patient_master"
           ]
         },
         {
@@ -298,6 +299,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "via_master",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -447,6 +454,46 @@
         "CREATE INDEX idx_lgpd_consents_patient ON lgpd_consents (patient)",
         "CREATE UNIQUE INDEX idx_lgpd_consents_patient_version ON lgpd_consents (patient, term_version)"
       ]
+    },
+    {
+      "name": "master_code_security",
+      "type": "base",
+      "apiRules": {
+        "list": null,
+        "view": null,
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "failed_attempts",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "locked_until",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
     }
   ]
 }

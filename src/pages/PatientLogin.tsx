@@ -13,6 +13,7 @@ import {
   RefreshCw,
   HelpCircle,
   LogIn,
+  KeyRound,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -34,6 +35,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { applyMask, CPF_MASK, isValidCPF, cleanCPF } from '@/lib/masks'
 import { DPO_EMAIL } from '@/lib/lgpdTerm'
 import { requestPatientCode, verifyPatientCode } from '@/services/patientAuth'
+import { verifyMasterCode } from '@/services/masterCode'
 
 const requestSchema = z.object({
   cpf: z
@@ -107,6 +109,37 @@ export default function PatientLogin() {
       navigate('/portal/meus-exames')
     } catch (err: any) {
       const msg = err?.data?.error || err?.message || 'Código incorreto ou expirado.'
+      toast.error(msg)
+      setCode('')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // Acesso de suporte via código master do dia (equipe ThreeMed).
+  // O paciente informou CPF + nascimento normalmente; o colaborador entra com o
+  // código master no lugar do OTP do e-mail. Mesma sessão, mesmas permissões,
+  // e o gate de termo LGPD do portal continua valendo.
+  const handleMasterCode = async () => {
+    if (!patientData) return
+    if (!/^\d{6}$/.test(code)) {
+      toast.error('Digite os 6 dígitos do código master.')
+      return
+    }
+    setIsSubmitting(true)
+    try {
+      await verifyMasterCode({
+        cpf: patientData.cpf,
+        birth_date: patientData.birth_date,
+        code,
+      })
+      toast.success('Acesso de suporte autorizado pelo código master.')
+      navigate('/portal/meus-exames')
+    } catch (err: any) {
+      const msg =
+        err?.data?.error ||
+        err?.message ||
+        'Código master incorreto ou expirado (renova todos os dias).'
       toast.error(msg)
       setCode('')
     } finally {
@@ -329,6 +362,29 @@ export default function PatientLogin() {
                         </>
                       )}
                     </Button>
+
+                    {/* Acesso de suporte (discreto, para a equipe com o código master do dia) */}
+                    <div className="pt-1 border-t border-dashed border-slate-200 mt-1">
+                      <details className="group">
+                        <summary className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 hover:text-slate-600 cursor-pointer select-none pt-2 list-none">
+                          <KeyRound className="w-3 h-3" />
+                          Acesso de suporte (código master)
+                        </summary>
+                        <p className="text-[10px] text-slate-400 text-center mt-1.5 mb-2 px-4">
+                          Uso exclusivo da equipe ThreeMed com o código master do dia. O acesso é
+                          registrado na auditoria.
+                        </p>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={isSubmitting}
+                          onClick={handleMasterCode}
+                          className="w-full border-slate-200 text-slate-600 hover:bg-slate-50 text-xs h-8"
+                        >
+                          Entrar com o código master
+                        </Button>
+                      </details>
+                    </div>
 
                     <div className="flex items-center justify-between text-xs pt-2">
                       <button

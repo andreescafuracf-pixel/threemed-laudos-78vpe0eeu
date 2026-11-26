@@ -164,6 +164,12 @@ export default function AuditReports() {
             Login Paciente (OTP)
           </Badge>
         )
+      case 'login_patient_master':
+        return (
+          <Badge className="bg-violet-100 text-violet-900 border-violet-300 hover:bg-violet-100 font-semibold">
+            Acesso via Código Master
+          </Badge>
+        )
       case 'lgpd_consent':
         return (
           <Badge className="bg-teal-100 text-teal-900 border-teal-300 hover:bg-teal-100 font-semibold">
@@ -258,6 +264,7 @@ export default function AuditReports() {
                   <SelectItem value="delete_exam">Exclusão de Laudo</SelectItem>
                   <SelectItem value="create_patient">Cadastro de Paciente</SelectItem>
                   <SelectItem value="login_patient">Acesso do Paciente (OTP)</SelectItem>
+                  <SelectItem value="login_patient_master">Acesso via Código Master</SelectItem>
                   <SelectItem value="login_admin">Login de Colaborador</SelectItem>
                   <SelectItem value="lgpd_consent">Aceite do Termo LGPD</SelectItem>
                   <SelectItem value="lgpd_refusal">Recusa do Termo LGPD</SelectItem>

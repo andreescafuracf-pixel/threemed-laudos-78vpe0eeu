@@ -13,6 +13,7 @@ import {
   Activity,
   CheckCircle2,
 } from 'lucide-react'
+import { KeyRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -29,6 +30,7 @@ import {
 import pb from '@/lib/pocketbase/client'
 import { listPatients, type Patient } from '@/services/patients'
 import { listAllExams, type Exam } from '@/services/exams'
+import { MasterCodeCard } from '@/components/MasterCodeCard'
 import { formatCPF, formatDateBR, formatDateTimeBR, formatBytes, cleanCPF } from '@/lib/masks'
 
 export default function Dashboard() {
@@ -184,6 +186,9 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Código master do dia — suporte de acesso ao portal */}
+      <MasterCodeCard />
 
       {/* Quick Action Shortcuts */}
       <div className="flex flex-wrap gap-3">

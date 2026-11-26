@@ -16,12 +16,14 @@ export interface AuditLogItem {
     | 'update_user'
     | 'lgpd_consent'
     | 'lgpd_refusal'
+    | 'login_patient_master'
   entity_type: string
   entity_id: string
   description: string
   user?: string
   user_name?: string
   user_role?: string
+  via_master?: boolean
   patient_id?: string
   patient_name?: string
   ip_address?: string
