@@ -1,7 +1,7 @@
-import { getDemoPdfBlob } from '@/services/exams'
+import { getExamFileUrl, type Exam } from '@/services/exams'
 
 interface DownloadExamParams {
-  /** URL protegida do laudo (já com o token de sessão). Vazio = laudo demo sem binário. */
+  /** URL protegida do laudo (já com o token de sessão). Vazio = laudo sem PDF anexado. */
   fileUrl: string
   fileName?: string
   examName: string
@@ -24,22 +24,19 @@ export function saveBlobUrl(blobUrl: string, downloadName: string) {
 /**
  * Baixa o PDF original do laudo pela URL protegida do backend.
  * Se o download falhar, abre a URL protegida em nova aba.
+ * Laudos sem PDF anexado (fileUrl vazio) não têm o que baixar — o usuário é avisado.
  */
 export async function downloadExamPdf({
   fileUrl,
   fileName,
   examName,
-  examDate,
-  patientName,
 }: DownloadExamParams): Promise<void> {
-  const downloadName = fileName || `${examName || 'laudo'}.pdf`
-
   if (!fileUrl) {
-    // Laudo de demonstração sem binário anexado: gera o PDF sintético localmente
-    const blob = getDemoPdfBlob(examName || 'Laudo', patientName, examDate)
-    saveBlobUrl(URL.createObjectURL(blob), downloadName)
-    return
+    // Laudo sem binário anexado: nada a baixar (dados de produção são sempre reais)
+    throw new Error('Este laudo não possui arquivo PDF anexado.')
   }
+
+  const downloadName = fileName || `${examName || 'laudo'}.pdf`
 
   try {
     const res = await fetch(fileUrl)

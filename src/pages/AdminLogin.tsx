@@ -3,19 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import {
-  Lock,
-  Mail,
-  Eye,
-  EyeOff,
-  LogIn,
-  ShieldCheck,
-  RefreshCw,
-  UserCheck,
-  AlertCircle,
-  ArrowLeft,
-  KeyRound,
-} from 'lucide-react'
+import { Lock, Mail, Eye, EyeOff, LogIn, RefreshCw, ArrowLeft, KeyRound } from 'lucide-react'
 import { toast } from 'sonner'
 
 import {
@@ -246,24 +234,6 @@ export default function AdminLogin() {
                   </Button>
                 </form>
               </Form>
-
-              {/* Dica de credenciais de teste para demonstração */}
-              <div className="mt-6 pt-5 border-t border-slate-800 text-xs text-slate-400 space-y-1.5">
-                <p className="font-semibold text-sky-300 flex items-center gap-1.5">
-                  <UserCheck className="w-3.5 h-3.5" /> Contas de demonstração pré-configuradas:
-                </p>
-                <div className="bg-slate-950/70 p-2.5 rounded border border-slate-800 text-[11px] font-mono space-y-1">
-                  <p>
-                    <span className="text-emerald-400 font-bold">Admin:</span>{' '}
-                    andre_scafuracf@hotmail.com | <span className="text-slate-300">Skip@Pass</span>
-                  </p>
-                  <p>
-                    <span className="text-sky-400 font-bold">Colaborador:</span>{' '}
-                    colaborador@threemedsaude.com.br |{' '}
-                    <span className="text-slate-300">Skip@Pass</span>
-                  </p>
-                </div>
-              </div>
             </CardContent>
           </Card>
         </div>

@@ -11,8 +11,6 @@ import {
   Lock,
   ArrowRight,
   RefreshCw,
-  AlertCircle,
-  CheckCircle2,
   HelpCircle,
   LogIn,
 } from 'lucide-react'
@@ -32,7 +30,6 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 
 import { applyMask, CPF_MASK, isValidCPF, cleanCPF } from '@/lib/masks'
 import { DPO_EMAIL } from '@/lib/lgpdTerm'
@@ -51,7 +48,6 @@ export default function PatientLogin() {
   const [step, setStep] = useState<'identify' | 'verify'>('identify')
   const [patientData, setPatientData] = useState<{ cpf: string; birth_date: string } | null>(null)
   const [maskedEmail, setMaskedEmail] = useState<string>('')
-  const [demoCode, setDemoCode] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [resendCooldown, setResendCooldown] = useState(0)
 
@@ -82,9 +78,6 @@ export default function PatientLogin() {
         birth_date: values.birth_date,
       })
       setMaskedEmail(res.maskedEmail)
-      if (res.demoCode) {
-        setDemoCode(res.demoCode)
-      }
       setStep('verify')
       toast.success('Código temporário enviado para o seu e-mail!')
     } catch (err: any) {
@@ -130,7 +123,6 @@ export default function PatientLogin() {
         birth_date: patientData.birth_date,
       })
       setCode('')
-      if (res.demoCode) setDemoCode(res.demoCode)
       toast.success('Novo código enviado com sucesso!')
       setResendCooldown(60)
       const timer = setInterval(() => {
@@ -287,21 +279,6 @@ export default function PatientLogin() {
                 </Form>
               ) : (
                 <form noValidate onSubmit={onVerifySubmit} className="space-y-5">
-                  {demoCode && (
-                    <Alert className="bg-sky-50 border-sky-200 py-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-sky-600" />
-                      <AlertTitle className="text-xs font-bold text-sky-900">
-                        Código de Demonstração Gerado
-                      </AlertTitle>
-                      <AlertDescription className="text-xs text-sky-700 mt-0.5">
-                        Para testes rápidos sem caixa de entrada: digite{' '}
-                        <strong className="font-mono text-sm tracking-wider text-sky-900 bg-sky-100 px-1 py-0.5 rounded">
-                          {demoCode}
-                        </strong>
-                      </AlertDescription>
-                    </Alert>
-                  )}
-
                   <div className="flex flex-col items-center">
                     <label
                       htmlFor="patient-otp-code"
@@ -379,8 +356,8 @@ export default function PatientLogin() {
               <div className="mt-6 pt-5 border-t border-slate-100 flex items-start gap-2 text-xs text-slate-500">
                 <HelpCircle className="w-4 h-4 text-sky-600 flex-shrink-0 mt-0.5" />
                 <span>
-                  Dados fictícios para testes: CPF <strong>123.456.789-09</strong> (nasc:
-                  12/04/1985) ou <strong>987.654.321-00</strong> (nasc: 23/08/1992).
+                  Não recebeu o código? Verifique sua caixa de spam ou entre em contato com a
+                  recepção da ThreeMed Saúde.
                 </span>
               </div>
             </CardContent>

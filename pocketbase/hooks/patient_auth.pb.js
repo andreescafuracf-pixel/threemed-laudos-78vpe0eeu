@@ -122,11 +122,11 @@ routerAdd('POST', '/backend/v1/patient-auth/request-code', (e) => {
       : emailParts[0][0] + '***'
   const maskedEmail = maskedLocal + '@' + emailParts[1]
 
+  // Segurança: o código temporário NUNCA é devolvido na resposta — só via e-mail.
   return e.json(200, {
     success: true,
     message: 'Código de verificação enviado para o seu e-mail.',
     maskedEmail: maskedEmail,
-    demoCode: code,
   })
 })
 
@@ -437,6 +437,7 @@ routerAdd('POST', '/backend/v1/patient-auth/log-access', (e) => {
 
   try {
     const exam = $app.findRecordById('exams', examId)
+    if (!exam) return e.json(404, { error: 'Exame não encontrado.' })
     const auditCol = $app.findCollectionByNameOrId('audit_logs')
     const a = new Record(auditCol)
     a.set('action', actionType)

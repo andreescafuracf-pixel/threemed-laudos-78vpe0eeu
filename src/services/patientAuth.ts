@@ -44,7 +44,7 @@ export function clearPatientSession(): void {
 export async function requestPatientCode(params: {
   cpf: string
   birth_date: string
-}): Promise<{ success: boolean; message: string; maskedEmail: string; demoCode?: string }> {
+}): Promise<{ success: boolean; message: string; maskedEmail: string }> {
   return await pb.send('/backend/v1/patient-auth/request-code', {
     method: 'POST',
     body: {

@@ -35,7 +35,7 @@ export function BackupAllExamsButton() {
       }
 
       // Token de sessão do painel: sem ele a rota protegida exam-file nega (401)
-      // e só os laudos de demonstração (PDF sintético local) entrariam no ZIP.
+      // e o ZIP sairia vazio.
       const { zip, included, failed } = await buildBackupZip(
         exams,
         pb.authStore.token,

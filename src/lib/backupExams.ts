@@ -1,5 +1,5 @@
 import JSZip from 'jszip'
-import { getExamFileUrl, getDemoPdfBlob, type Exam } from '@/services/exams'
+import { getExamFileUrl, type Exam } from '@/services/exams'
 
 /** Resultado do backup: quantos PDFs entraram e quais ficaram de fora (com o motivo). */
 export interface BackupResult {
@@ -67,18 +67,16 @@ export async function buildBackupZip(
 
     try {
       if (!exam.pdf_file) {
-        // Laudo de demonstração sem binário anexado: gera o PDF sintético localmente
-        zip.file(path, getDemoPdfBlob(exam.exam_name, exam.expand?.patient?.name, exam.exam_date))
-        included += 1
-      } else {
-        const url = getExamFileUrl(exam, authToken)
-        const res = await fetch(url)
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const blob = await res.blob()
-        if (blob.size === 0) throw new Error('Arquivo vazio')
-        zip.file(path, blob)
-        included += 1
+        // Laudo sem PDF anexado: nada a incluir no backup (produção só tem dados reais)
+        throw new Error('Laudo sem PDF anexado')
       }
+      const url = getExamFileUrl(exam, authToken)
+      const res = await fetch(url)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const blob = await res.blob()
+      if (blob.size === 0) throw new Error('Arquivo vazio')
+      zip.file(path, blob)
+      included += 1
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'erro desconhecido'
       failed.push({ exam, reason })
