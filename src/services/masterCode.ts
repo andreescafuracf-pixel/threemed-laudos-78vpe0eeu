@@ -37,15 +37,25 @@ export async function getMasterCode(): Promise<MasterCodeInfo> {
   })
 }
 
-/** Portal: valida o código master no lugar do OTP do e-mail (CPF + nascimento obrigatórios). */
+/**
+ * Portal: valida o código master no lugar do OTP do e-mail (CPF + nascimento
+ * obrigatórios). O MESMO campo "Código Temporário de Acesso" do portal também
+ * aceita o código master — o backend /patient-auth/verify-code reconhece os
+ * dois; esta rota dedicada existe para o botão "Acesso de suporte".
+ */
 export async function verifyMasterCode(params: {
   cpf: string
   birth_date: string
   code: string
 }): Promise<MasterCodeVerifyResult> {
-  return await pb.send<MasterCodeVerifyResult>('/backend/v1/master-code/verify', {
+  const result = await pb.send<MasterCodeVerifyResult>('/backend/v1/master-code/verify', {
     method: 'POST',
     body: JSON.stringify(params),
     headers: { 'Content-Type': 'application/json' },
   })
+
+  // Mesma mecânica do fluxo de OTP: persiste a sessão antes de navegar,
+  // senão /portal/meus-exames volta ao login mesmo com o código correto.
+  savePatientSession(result)
+  return result
 }

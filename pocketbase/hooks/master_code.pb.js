@@ -26,6 +26,22 @@ routerAdd('POST', '/backend/v1/master-code/verify', (e) => {
     return e.json(500, { error: 'Código master indisponível. Tente mais tarde.' })
   }
 
+  // --- Código do dia (derivação determinística) ---
+  // Mesma chave do dia de /patient-auth/verify-code e do endpoint /current:
+  // horário de Brasília (UTC-3, sem horário de verão desde 2019), para que o
+  // código exibido no painel e o validado no portal sejam SEMPRE o mesmo — o
+  // código renova à meia-noite de Brasília (e não mais à meia-noite UTC, que
+  // é 21h de Brasília). O código da véspera segue valendo por tolerância.
+  const BR_OFFSET_MS = 3 * 3600 * 1000
+  const dayKey = new Date(Date.now() - BR_OFFSET_MS).toISOString().slice(0, 10)
+  const yesterdayKey = new Date(Date.now() - BR_OFFSET_MS - 86400000).toISOString().slice(0, 10)
+  const secret = secRec.getString('secret')
+  const derive = (key) => {
+    const hmac = $security.hs256('master-code:' + key, secret)
+    return (parseInt(hmac.slice(0, 8), 16) % 1000000).toString().padStart(6, '0')
+  }
+  const isMaster = code === derive(dayKey) || code === derive(yesterdayKey)
+
   // Bloqueio por tentativas erradas (como o OTP já faz)
   const lockedUntil = secRec.getString('locked_until')
   if (lockedUntil) {
@@ -42,12 +58,6 @@ routerAdd('POST', '/backend/v1/master-code/verify', (e) => {
   }
   const failed = secRec.getInt('failed_attempts')
 
-  // --- Código do dia (derivação determinística: renova à meia-noite UTC) ---
-  const dayKey = new Date().toISOString().slice(0, 10) // "YYYY-MM-DD" (UTC)
-  const secret = secRec.getString('secret')
-  const hmac = $security.hs256('master-code:' + dayKey, secret)
-  const masterCode = (parseInt(hmac.slice(0, 8), 16) % 1000000).toString().padStart(6, '0')
-
   // --- Paciente informado (mesma validação do fluxo de OTP por e-mail) ---
   let patient
   try {
@@ -63,7 +73,7 @@ routerAdd('POST', '/backend/v1/master-code/verify', (e) => {
     })
   }
 
-  if (code !== masterCode) {
+  if (!isMaster) {
     // Falha no código: registra tentativa e bloqueia após 5 erros
     try {
       const newFailed = failed + 1
@@ -170,7 +180,12 @@ routerAdd('GET', '/backend/v1/master-code/current', (e) => {
     if (lu && new Date(lu).getTime() > Date.now()) lockedUntil = lu
   } catch (_) {}
 
-  const dayKey = new Date().toISOString().slice(0, 10)
+  // Mesma chave do dia de /patient-auth/verify-code e de /master-code/verify:
+  // horário de Brasília (UTC-3, sem horário de verão desde 2019). O código exibido
+  // no painel e o validado no portal são SEMPRE o mesmo; a renovação passou a ser
+  // à meia-noite de Brasília (03h UTC), e não mais à meia-noite UTC (21h de Brasília).
+  const BR_OFFSET_MS = 3 * 3600 * 1000
+  const dayKey = new Date(Date.now() - BR_OFFSET_MS).toISOString().slice(0, 10)
   let secret = ''
   try {
     const secRec = $app.findFirstRecordByFilter('master_code_security', 'id != ""', {})
@@ -182,10 +197,10 @@ routerAdd('GET', '/backend/v1/master-code/current', (e) => {
   const hmac = $security.hs256('master-code:' + dayKey, secret)
   const masterCode = (parseInt(hmac.slice(0, 8), 16) % 1000000).toString().padStart(6, '0')
 
-  // Fim da validade: próxima meia-noite UTC
-  const now = new Date()
+  // Fim da validade: próxima meia-noite de Brasília (03h UTC do dia seguinte)
+  const now = new Date(Date.now() - BR_OFFSET_MS)
   const expiresAt = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0),
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 3, 0, 0),
   ).toISOString()
 
   return e.json(200, {

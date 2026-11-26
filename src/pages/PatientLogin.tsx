@@ -37,6 +37,10 @@ import { DPO_EMAIL } from '@/lib/lgpdTerm'
 import { requestPatientCode, verifyPatientCode } from '@/services/patientAuth'
 import { verifyMasterCode } from '@/services/masterCode'
 
+// O código master tem 6 dígitos numéricos, como o OTP do e-mail: o MESMO campo
+// do portal aceita os dois (o backend /patient-auth/verify-code reconhece cada um).
+const MASTER_CODE_LENGTH = 6
+
 const requestSchema = z.object({
   cpf: z
     .string()
@@ -91,11 +95,14 @@ export default function PatientLogin() {
     }
   }
 
+  // O MESMO campo "Código Temporário de Acesso" aceita o OTP do e-mail OU o
+  // código master do dia (o backend /patient-auth/verify-code reconhece cada um
+  // e responde com a mensagem/contagem de tentativas certa para o fluxo usado).
   const onVerifySubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!patientData) return
     if (!/^\d{6}$/.test(code)) {
-      toast.error('Digite os 6 dígitos do código temporário.')
+      toast.error('Digite os 6 dígitos do código de acesso.')
       return
     }
     setIsSubmitting(true)
@@ -116,10 +123,8 @@ export default function PatientLogin() {
     }
   }
 
-  // Acesso de suporte via código master do dia (equipe ThreeMed).
-  // O paciente informou CPF + nascimento normalmente; o colaborador entra com o
-  // código master no lugar do OTP do e-mail. Mesma sessão, mesmas permissões,
-  // e o gate de termo LGPD do portal continua valendo.
+  // Acesso de suporte via código master do dia (equipe ThreeMed): valida na
+  // rota dedicada, com data de nascimento, sem consumir as tentativas do OTP.
   const handleMasterCode = async () => {
     if (!patientData) return
     if (!/^\d{6}$/.test(code)) {
@@ -317,7 +322,7 @@ export default function PatientLogin() {
                       htmlFor="patient-otp-code"
                       className="text-xs font-semibold text-slate-700 mb-2"
                     >
-                      Código Temporário de Acesso (6 dígitos)
+                      Código de Acesso (6 dígitos)
                     </label>
                     <InputOTP
                       id="patient-otp-code"
@@ -328,8 +333,8 @@ export default function PatientLogin() {
                       autoFocus
                       value={code}
                       onChange={setCode}
-                      pasteTransformer={(pasted) => pasted.replace(/\D/g, '')}
-                      aria-label="Código temporário de acesso de 6 dígitos"
+                      pasteTransformer={(pasted) => pasted.replace(/\s+/g, '')}
+                      aria-label="Código de acesso de 6 dígitos"
                       containerClassName="flex items-center justify-center"
                     >
                       <InputOTPGroup className="gap-2">
@@ -371,8 +376,8 @@ export default function PatientLogin() {
                           Acesso de suporte (código master)
                         </summary>
                         <p className="text-[10px] text-slate-400 text-center mt-1.5 mb-2 px-4">
-                          Uso exclusivo da equipe ThreeMed com o código master do dia. O acesso é
-                          registrado na auditoria.
+                          Digite o código master do dia (Dashboard do painel) e entre sem depender
+                          do código enviado por e-mail. O acesso é registrado na auditoria.
                         </p>
                         <Button
                           type="button"

@@ -1,7 +1,7 @@
 // PocketBase server-side hooks for ThreeMed Laudos
 // Routes:
 // 1. POST /backend/v1/patient-auth/request-code
-// 2. POST /backend/v1/patient-auth/verify-code
+// 2. POST /backend/v1/patient-auth/verify-code  (aceita o OTP do e-mail OU o código master do dia)
 // 3. GET /backend/v1/patient-auth/my-exams
 // 4. POST /backend/v1/patient-auth/log-access
 // 5. GET  /backend/v1/patient-auth/lgpd-consent   (a clínica pediu: LGPD itens 1 a 3)
@@ -133,17 +133,111 @@ routerAdd('POST', '/backend/v1/patient-auth/request-code', (e) => {
 routerAdd('POST', '/backend/v1/patient-auth/verify-code', (e) => {
   const body = e.requestInfo().body
   const rawCpf = body.cpf ? String(body.cpf).replace(/\D/g, '') : ''
-  const code = body.code ? String(body.code).trim() : ''
+  const code = body.code ? String(body.code).replace(/\D/g, '') : ''
 
   if (!rawCpf || !code) {
     return e.json(400, { error: 'CPF e código são obrigatórios.' })
   }
 
+  // --- Vínculo com o código master: o MESMO campo do portal aceita o OTP do
+  // e-mail OU o código master do dia. A derivação é IDÊNTICA à da rota
+  // /backend/v1/master-code/* (mesma chave, mesmo formato). A chave do dia usa
+  // o horário de Brasília (UTC-3, sem horário de verão desde 2019) e é a MESMA
+  // em todas as rotas, então o código exibido no painel e o validado aqui nunca
+  // divergem — o código renova à meia-noite de Brasília (e não mais à meia-noite
+  // UTC = 21h de Brasília). O código da véspera segue valendo por tolerância
+  // (colagem no limite da virada). Uma tentativa errada de master NÃO consome as
+  // tentativas do OTP: o código só cai no fluxo de OTP se não for o master.
+  // (Funções/constantes de topo de arquivo não são visíveis aos callbacks da
+  // JSVM: a derivação fica replicada dentro de cada rota.)
+  const BR_OFFSET_MS = 3 * 3600 * 1000
+  const brDayKey = new Date(Date.now() - BR_OFFSET_MS).toISOString().slice(0, 10)
+  const brYesterdayKey = new Date(Date.now() - BR_OFFSET_MS - 86400000).toISOString().slice(0, 10)
+  let masterSecret = ''
+  try {
+    masterSecret = $app
+      .findFirstRecordByFilter('master_code_security', 'id != ""', {})
+      .getString('secret')
+  } catch (_) {}
+  const deriveMaster = (key) => {
+    const hmac = $security.hs256('master-code:' + key, masterSecret)
+    return (parseInt(hmac.slice(0, 8), 16) % 1000000).toString().padStart(6, '0')
+  }
+  const isMasterCode =
+    !!masterSecret && (code === deriveMaster(brDayKey) || code === deriveMaster(brYesterdayKey))
+
+  if (isMasterCode) {
+    let patient
+    try {
+      patient = $app.findFirstRecordByFilter('patients', 'cpf = {:cpf}', { cpf: rawCpf })
+    } catch (_) {
+      return e.json(404, {
+        error:
+          'Paciente não localizado com os dados informados. Verifique seu CPF e data de nascimento.',
+      })
+    }
+
+    // Sessão idêntica à do fluxo de OTP (30 min de inatividade)
+    const pacCol = $app.findCollectionByNameOrId('patient_access_codes')
+    const sessRec = new Record(pacCol)
+    sessRec.set('patient', patient.id)
+    sessRec.set('cpf', rawCpf)
+    sessRec.set('code', 'MASTER-' + $security.randomString(8))
+    sessRec.set('expires_at', new Date(Date.now() + 30 * 60 * 1000).toISOString())
+    sessRec.set('attempts', 0)
+    sessRec.set('used', false)
+    sessRec.set('session_token', $security.randomString(40))
+    $app.save(sessRec)
+
+    const cpfDigits = patient.getString('cpf')
+    const maskedCpf = cpfDigits.substring(0, 3) + '.***.***-' + cpfDigits.substring(9, 11)
+
+    // Auditoria: ação própria (badge "Acesso via Código Master" em Relatórios)
+    try {
+      const a = new Record($app.findCollectionByNameOrId('audit_logs'))
+      a.set('action', 'login_patient_master')
+      a.set('entity_type', 'session')
+      a.set('entity_id', sessRec.id)
+      a.set(
+        'description',
+        'Acesso autenticado ao portal via CÓDIGO MASTER de suporte (acesso assistido pela equipe).',
+      )
+      a.set('user_name', 'Paciente: ' + patient.getString('name'))
+      a.set('user_role', 'patient')
+      a.set('via_master', true)
+      a.set('patient_id', patient.id)
+      a.set('patient_name', patient.getString('name'))
+      a.set('ip_address', 'portal-web-master')
+      $app.save(a)
+    } catch (err) {
+      console.log('Erro ao auditar acesso por código master:', err)
+    }
+
+    return e.json(200, {
+      token: sessRec.getString('session_token'),
+      patient: {
+        id: patient.id,
+        name: patient.getString('name'),
+        cpf_masked: maskedCpf,
+        internal_code: patient.getString('internal_code'),
+        email_masked: patient.getString('email'),
+      },
+    })
+  }
+
+  // --- Fluxo normal de OTP por e-mail (inalterado) ---
+  // Registros de sessão criados pelo código master (code = "MASTER-...") não
+  // entram nesta busca: um master usado antes não pode "capturar" a verificação
+  // de um OTP posterior do mesmo CPF.
   let codeRec
   try {
-    codeRec = $app.findFirstRecordByFilter('patient_access_codes', 'cpf = {:cpf} && used = false', {
-      cpf: rawCpf,
-    })
+    codeRec = $app.findFirstRecordByFilter(
+      'patient_access_codes',
+      'cpf = {:cpf} && used = false && code !~ "MASTER"',
+      {
+        cpf: rawCpf,
+      },
+    )
   } catch (_) {
     return e.json(400, {
       error: 'Nenhum código ativo encontrado para este CPF. Solicite um novo código.',
