@@ -182,6 +182,12 @@ export default function AuditReports() {
             Termo LGPD Recusado
           </Badge>
         )
+      case 'new_exam_notification':
+        return (
+          <Badge className="bg-cyan-100 text-cyan-900 border-cyan-300 hover:bg-cyan-100 font-semibold">
+            Aviso de Novo Laudo
+          </Badge>
+        )
       case 'create_user':
       case 'update_user':
         return (
@@ -267,6 +273,9 @@ export default function AuditReports() {
                   <SelectItem value="login_patient_master">Acesso via Código Master</SelectItem>
                   <SelectItem value="login_admin">Login de Colaborador</SelectItem>
                   <SelectItem value="lgpd_consent">Aceite do Termo LGPD</SelectItem>
+                  <SelectItem value="new_exam_notification">
+                    Aviso de Novo Laudo (E-mail)
+                  </SelectItem>
                   <SelectItem value="lgpd_refusal">Recusa do Termo LGPD</SelectItem>
                   <SelectItem value="create_user">Criação de Usuário</SelectItem>
                 </SelectContent>
