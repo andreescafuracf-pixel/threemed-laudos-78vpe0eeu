@@ -18,6 +18,7 @@ import { toast } from 'sonner'
 
 import { BrandLogo } from '@/components/BrandLogo'
 import { LgpdConsentGate, LgpdRefusalScreen } from '@/components/LgpdConsentGate'
+import { PatientAccessHelp } from '@/components/PatientAccessHelp'
 import { getPatientLgpdConsent } from '@/services/lgpdConsent'
 import { DPO_EMAIL } from '@/lib/lgpdTerm'
 import { Button } from '@/components/ui/button'
@@ -215,6 +216,7 @@ export default function PatientExams() {
           </div>
 
           <div className="flex items-center gap-3">
+            <PatientAccessHelp label="Ajuda" />
             <div className="hidden sm:flex flex-col text-right">
               <span className="text-xs font-semibold text-slate-800">{session.patient.name}</span>
               <span className="text-[11px] text-slate-500">CPF: {session.patient.cpf_masked}</span>

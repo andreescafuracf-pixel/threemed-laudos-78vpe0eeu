@@ -18,6 +18,7 @@ import {
 import { toast } from 'sonner'
 
 import { BrandLogo } from '@/components/BrandLogo'
+import { PatientAccessHelp } from '@/components/PatientAccessHelp'
 import {
   Form,
   FormControl,
@@ -420,6 +421,10 @@ export default function PatientLogin() {
                   Não recebeu o código? Verifique sua caixa de spam ou entre em contato com a
                   recepção da ThreeMed Saúde.
                 </span>
+              </div>
+
+              <div className="mt-3 flex justify-center">
+                <PatientAccessHelp />
               </div>
             </CardContent>
           </Card>
