@@ -188,6 +188,12 @@ export default function AuditReports() {
             Aviso de Novo Laudo
           </Badge>
         )
+      case 'resend_patient_access':
+        return (
+          <Badge className="bg-orange-100 text-orange-900 border-orange-300 hover:bg-orange-100 font-semibold">
+            E-mail de Acesso ao Portal
+          </Badge>
+        )
       case 'create_user':
       case 'update_user':
         return (
@@ -276,6 +282,7 @@ export default function AuditReports() {
                   <SelectItem value="new_exam_notification">
                     Aviso de Novo Laudo (E-mail)
                   </SelectItem>
+                  <SelectItem value="resend_patient_access">E-mail de Acesso ao Portal</SelectItem>
                   <SelectItem value="lgpd_refusal">Recusa do Termo LGPD</SelectItem>
                   <SelectItem value="create_user">Criação de Usuário</SelectItem>
                 </SelectContent>

@@ -14,6 +14,7 @@ import {
   Clock,
   AlertCircle,
   ExternalLink,
+  Send,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -35,6 +36,7 @@ import { downloadExamPdf } from '@/lib/downloadExam'
 import { AddExamModal } from '@/components/AddExamModal'
 import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
+import { sendPatientPortalAccess } from '@/services/patientAccess'
 import { formatCPF, formatDateBR, formatDateTimeBR, formatBytes } from '@/lib/masks'
 
 export default function PatientDetail() {
@@ -48,6 +50,31 @@ export default function PatientDetail() {
 
   // Modal Inserir Exame
   const [isAddExamOpen, setIsAddExamOpen] = useState(false)
+
+  // Envio do e-mail de acesso ao portal
+  const [sendingAccess, setSendingAccess] = useState(false)
+
+  const handleSendPortalAccess = async () => {
+    if (!patient) return
+
+    // Sem e-mail cadastrado: avisa na tela e NÃO envia nada
+    if (!patient.email) {
+      toast.error(
+        'Este paciente não possui e-mail cadastrado. Atualize o cadastro antes de enviar o acesso ao portal.',
+      )
+      return
+    }
+
+    setSendingAccess(true)
+    try {
+      const res = await sendPatientPortalAccess(patient.id)
+      toast.success(res.message || `E-mail enviado para ${patient.email}.`)
+    } catch (err: any) {
+      toast.error(err?.message || 'Não foi possível enviar o e-mail de acesso.')
+    } finally {
+      setSendingAccess(false)
+    }
+  }
 
   const loadData = async () => {
     if (!id) return
@@ -150,6 +177,22 @@ export default function PatientDetail() {
             >
               <FilePlus className="w-4 h-4 text-sky-700" />+ ADICIONAR NOVO EXAME
             </Button>
+            {/* Action: enviar acesso ao portal por e-mail */}
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <Button
+                onClick={handleSendPortalAccess}
+                disabled={sendingAccess}
+                className="bg-sky-800/80 hover:bg-sky-800 text-white border border-white/30 text-xs font-semibold gap-2 h-9 disabled:opacity-60 disabled:cursor-wait"
+              >
+                <Send className="w-3.5 h-3.5" />
+                {sendingAccess ? 'Enviando e-mail…' : 'Enviar acesso ao portal'}
+              </Button>
+              <span className="text-[11px] text-sky-100/90">
+                {patient.email
+                  ? 'Envia por e-mail as instruções de acesso ao Portal de Laudos para o paciente.'
+                  : 'Cadastre um e-mail para este paciente antes de enviar o acesso ao portal.'}
+              </span>
+            </div>
           </div>
         </div>
 

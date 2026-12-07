@@ -18,6 +18,7 @@ export interface AuditLogItem {
     | 'lgpd_refusal'
     | 'login_patient_master'
     | 'new_exam_notification'
+    | 'resend_patient_access'
   entity_type: string
   entity_id: string
   description: string
